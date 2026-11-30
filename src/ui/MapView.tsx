@@ -12,6 +12,7 @@ import { boundsOf, cellOf, cellRing, cellsOf, gridResolution, toRes } from "@/do
 import { categoryColors, layersBounds, pointsOf, type Dataset } from "@/domain/datasets";
 import { BASE, FORM_COLOR, HUE, MAP, ROLE } from "@/domain/palette";
 import { ASSETS } from "@/domain/assets.generated";
+import { paperLayer, type Map3DState } from "@/paper3d/mapLayer";
 import { categoryOf, PLACE_CATEGORIES, type Area, type Basemap, type Observation, type Overlay, type Place, type Route } from "@/domain/types";
 
 setWorkerUrl("/maplibre-gl-worker.mjs");
@@ -252,6 +253,8 @@ export default function MapView(props: Props) {
   /** Luoghi raggiunti all'ultimo disegno: un nuovo arrivo fa alzare il suo cartello. */
   const reachedBefore = useRef<Set<string> | null>(null);
   const riseAnim = useRef(0);
+  /** Livello 3D (paline e figure di carta) della vista esplora: «off», «loading» o «on». */
+  const paper = useRef<"off" | "loading" | "on">("off");
 
   /** Ultimi ingressi di ogni sorgente: si ridisegna solo ciò che è cambiato. */
   const lastDeps = useRef(new Map<string, unknown[]>());
@@ -480,7 +483,31 @@ export default function MapView(props: Props) {
       const was = applied.current.explore;
       applied.current.explore = exKey;
       const on = !!ex;
-      for (const id of ["places-sign", "players-fig", "players-shadow"]) show(id, on);
+      // con grafica ricca paline e persone diventano oggetti 3D di carta; altrimenti restano cartelli disegnati
+      const solid = on && !!ex?.rich;
+      for (const id of ["places-sign", "players-fig", "players-shadow"]) show(id, on && !solid);
+      if (solid && paper.current === "off") {
+        paper.current = "loading";
+        const state = (): Map3DState => {
+          const q = latest.current, done = new Set(q.completed ?? []), got = new Set(q.reached ?? []);
+          const meP = (q.players ?? []).find((u) => u.id === "me");
+          return {
+            places: (q.places ?? []).filter((pl) => pl.placed !== false).map((pl) => ({ id: pl.id, lng: pl.lng, lat: pl.lat, category: pl.category, reached: got.has(pl.id), done: done.has(pl.id) })),
+            people: (q.players ?? []).map((u) => ({ id: u.id, lng: u.lng, lat: u.lat, color: u.color, me: u.id === "me" })),
+            reach: q.reach ?? 80, motion: !!q.explore?.motion && !!meP,
+          };
+        };
+        paperLayer(state).then((layer) => {
+          const mm = map.current;
+          if (!mm || paper.current !== "loading") return;
+          if (!mm.getLayer("tq-3d")) mm.addLayer(layer);
+          paper.current = "on";
+        }, () => { paper.current = "off"; });
+      }
+      if (!solid && paper.current !== "off") {
+        if (m.getLayer("tq-3d")) m.removeLayer("tq-3d");
+        paper.current = "off";
+      }
       for (const id of ["places-halo", "places", "players-halo", "players", "cells-line"]) show(id, !on);
       show("tq-buildings", on && !!ex?.rich);
       // le celle appena accese prendono il colore della squadra
@@ -538,6 +565,7 @@ export default function MapView(props: Props) {
     let cancelled = false;
     const p = latest.current;
     applied.current = { mode: "", raster: "", overlay: "", focus: "", place: "", explore: "" };
+    paper.current = "off";
     walkedBefore.current = null;
     reachedBefore.current = null;
     lastDeps.current = new Map();
@@ -714,6 +742,10 @@ export default function MapView(props: Props) {
           "circle-stroke-color": BASE.white, "circle-stroke-width": ["case", ["get", "reached"], 2, 0],
         } });
         // vista esplora: cartelli in piedi, più grandi da vicino; i più vicini coprono i lontani
+        // bersaglio invisibile per toccare i luoghi anche quando sono disegnati in 3D
+        m.addLayer({ id: "places-hit", type: "circle", source: "places", minzoom: 13, filter: single as never, paint: {
+          "circle-radius": 26, "circle-color": BASE.ink, "circle-opacity": 0, "circle-translate": [0, -24], "circle-translate-anchor": "viewport",
+        } });
         m.addLayer({ id: "places-sign", type: "symbol", source: "places", filter: single as never, layout: {
           visibility: "none", "icon-image": ["concat", "sign|", ["get", "color"], "|", ["get", "state"]], "icon-anchor": "bottom",
           "icon-size": ["interpolate", ["linear"], ["zoom"], 13, 0.55, 16, 0.85, 18, 1.1], "icon-allow-overlap": true,
@@ -844,7 +876,7 @@ export default function MapView(props: Props) {
         if (lp && cur.onLayerPointClick) return cur.onLayerPointClick({ datasetId: String(lp.properties.datasetId), index: Number(lp.properties.index), dataset: String(lp.properties.dataset), label: String(lp.properties.label), category: String(lp.properties.category) });
         const ct = hit(e, "contribs");
         if (ct && cur.onContributionClick) return cur.onContributionClick(String(ct.properties.id));
-        const pl = hit(e, "places-sign") ?? hit(e, "places-halo") ?? hit(e, "places");
+        const pl = hit(e, "places-hit") ?? hit(e, "places-sign") ?? hit(e, "places-halo") ?? hit(e, "places");
         if (pl && cur.onPlaceClick) return cur.onPlaceClick(String(pl.properties.id));
         const o = hit(e, "obs") ?? hit(e, "flows");
         if (o && cur.onObservationClick) return cur.onObservationClick(String(o.properties.id));

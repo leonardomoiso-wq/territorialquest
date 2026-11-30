@@ -60,6 +60,10 @@ Durante l'uscita la mappa si inclina e segue chi cammina:
   `Paper3D` li mostra vivi (cadono al loro posto, i pezzi crescono, si girano col dito); `Island` è l'isola delle sette
   tessere che si accende con un valore 0–1: scorrimento della pagina iniziale, campi dell'accesso, codice d'ingresso,
   schermate del racconto. Si fermano fuori schermo e con «riduci movimento».
+- **Mappa 3D** (vista esplora con grafica ricca): paline dei luoghi e figure di carta disegnate dentro la mappa
+  (`src/paper3d/mapLayer.ts`, livello personalizzato di MapLibre). Restano della stessa grandezza a ogni zoom; le paline
+  ondeggiano, girano quando sei nel raggio d'arrivo, e sopra i luoghi completati gira un gettone. Con grafica essenziale,
+  o se il telefono fatica, tornano i cartelli disegnati.
 - **Riepilogo a taccuino**: pagina a righe con la mini mappa delle celle attraversate (non il tracciato GPS),
   i luoghi raggiunti, i rilievi raccolti e i punti in arrivo per il gruppo.
 - **Vista**: Esplora o Piatta; grafica Automatica, Ricca (edifici in rilievo, cielo dell'ora del giorno) o Essenziale.

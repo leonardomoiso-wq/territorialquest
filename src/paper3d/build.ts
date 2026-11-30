@@ -366,3 +366,15 @@ export function mutedHex(hex: string): string {
   const v = Math.round(l * 0.35 + 215 * 0.65);
   return "#" + [v, v, v + 2].map((x) => Math.min(255, x).toString(16).padStart(2, "0")).join("");
 }
+
+/* ------------------------------------------------------------- figura */
+/** Figura di carta in piedi: chi gioca, nel colore della squadra. Alta circa 1 unità. */
+export function buildFigure(c: Ctx, color: string): T3.Group {
+  const g = new c.T.Group();
+  const base = slab(c, ring(c, 0.32, 48), 0.04, 0, mixHex(color, BASE.edge, 0.55), false); g.add(base);
+  for (const x of [-0.07, 0.07]) { const leg = piece(c, new c.T.BoxGeometry(0.09, 0.32, 0.1), BASE.ink, false); leg.position.set(x, 0.2, 0); g.add(leg); }
+  const body = piece(c, new c.T.CylinderGeometry(0.15, 0.17, 0.36, 10), color); body.position.y = 0.54; g.add(body);
+  const pack = piece(c, new c.T.BoxGeometry(0.2, 0.24, 0.1), mixHex(color, BASE.ink, 0.35)); pack.position.set(0, 0.56, -0.16); g.add(pack);
+  const head = piece(c, new c.T.IcosahedronGeometry(0.13, 1), BASE.edge); head.position.y = 0.86; g.add(head);
+  return g;
+}
