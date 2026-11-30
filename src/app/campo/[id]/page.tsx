@@ -331,7 +331,7 @@ export default function Campo() {
     ...(walking ? [{ id: "vista", label: "Vista", icon: "view" as IconName, color: HUE.teal, go: () => setPanel("view") }] : []),
     ...(layerState.all.length ? [{ id: "strati", label: "Strati di dati", icon: "layers" as IconName, color: HUE.rust, go: () => setPanel("layers") }] : []),
     { id: "personaggio", label: "Personaggio", icon: "walk", color: myTeam?.color ?? HUE.leaf, go: () => setPanel("avatar") },
-    ...(myTeam ? [{ id: "invita", label: "Invita in squadra", icon: "team" as IconName, color: HUE.river, go: () => setPanel("invite") }] : []),
+    { id: "invita", label: myTeam ? "Invita in squadra" : "Invita", icon: "team", color: HUE.river, go: () => setPanel("invite") },
     { id: "come", label: "Come si gioca", icon: "help", color: TONE.mute, go: () => { setPanel(null); setStory(true); } },
     ...(walking ? [{ id: "rientra", label: "Rientra", icon: "flag" as IconName, color: TONE.ink, go: () => { setPanel(null); end(); } }] : []),
   ];
@@ -952,7 +952,7 @@ export default function Campo() {
           setToast(ok ? "Personaggio salvato: i compagni lo vedono sulla mappa." : "Personaggio salvato su questo telefono. Per mostrarlo ai compagni la regia deve aggiornare il database.");
           setPanel(null);
         }} />
-      <InviteSheet open={openPanel === "invite"} onClose={() => setPanel(null)} code={c.join_code} campaign={c.name} team={myTeam ?? null} />
+      <InviteSheet open={openPanel === "invite"} onClose={() => setPanel(null)} code={c.join_code} campaign={c.name} team={myTeam ?? null} teams={data.teams} />
 
       <Sheet open={openPanel === "team"} onClose={() => setPanel(needsTeam ? "team" : null)} kicker={needsTeam ? "Prima di partire" : "Il tuo posto nella campagna"} title="Con chi esplori?">
         {data.teams.length === 0 ? <p className="soft text-sm">La regia non ha ancora creato le squadre.</p> : (

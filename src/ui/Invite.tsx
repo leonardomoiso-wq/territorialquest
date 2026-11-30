@@ -12,9 +12,14 @@ export const inviteLink = (code: string, teamId?: string | null) =>
  * Invito di una squadra: codice QR da inquadrare con la fotocamera, link da copiare o da condividere
  * (WhatsApp, email…). Chi lo apre entra nella campagna e finisce nella squadra giusta.
  */
-export function InviteSheet({ open, onClose, code, team, campaign }: {
-  open: boolean; onClose: () => void; code: string; team?: { id: string; name: string; color: string } | null; campaign: string;
+type TeamRef = { id: string; name: string; color: string };
+export function InviteSheet({ open, onClose, code, team: given, teams, campaign }: {
+  open: boolean; onClose: () => void; code: string; team?: TeamRef | null; campaign: string;
+  /** Se indicate, si sceglie qui in quale squadra invitare (parte da `team`). */
+  teams?: TeamRef[];
 }) {
+  const [picked, setPicked] = useState<string | null | undefined>(undefined);
+  const team = picked === undefined ? given ?? null : (teams ?? []).find((t) => t.id === picked) ?? null;
   const link = inviteLink(code, team?.id);
   const [svg, setSvg] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -35,8 +40,22 @@ export function InviteSheet({ open, onClose, code, team, campaign }: {
   const copy = async () => { await navigator.clipboard?.writeText(link); setCopied(true); };
 
   return (
-    <Sheet open={open} onClose={() => { setCopied(false); onClose(); }} kicker={campaign} title={team ? `Invita nella squadra ${team.name}` : "Invita nella campagna"}>
+    <Sheet open={open} onClose={() => { setCopied(false); setPicked(undefined); onClose(); }} kicker={campaign} title={team ? `Invita nella squadra ${team.name}` : "Invita nella campagna"}>
       <div className="space-y-5 text-center">
+        {!!teams?.length && (
+          <div className="flex flex-wrap justify-center gap-1.5">
+            {[{ id: "", name: "Solo campagna", color: BASE.mute }, ...teams].map((t) => {
+              const on = (team?.id ?? "") === t.id;
+              return (
+                <button key={t.id || "nessuna"} type="button" onClick={() => setPicked(t.id || null)}
+                  className="inline-flex h-10 items-center gap-2 rounded-full border px-3.5 text-[14px] transition"
+                  style={on ? { background: t.color, borderColor: t.color, color: BASE.white } : undefined}>
+                  {t.id && <span className="size-2.5 rounded-full" style={{ background: on ? BASE.white : t.color }} />}{t.name}
+                </button>
+              );
+            })}
+          </div>
+        )}
         <div className="ritaglio mx-auto w-full max-w-64 p-4" style={team ? { boxShadow: `0 0 0 5px ${team.color}` } : undefined}>
           {svg ? <div className="aspect-square w-full [&>svg]:size-full" dangerouslySetInnerHTML={{ __html: svg }} /> : <div className="aspect-square w-full" />}
         </div>
