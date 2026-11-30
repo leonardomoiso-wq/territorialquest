@@ -5,14 +5,15 @@ import type { CampaignData } from "@/domain/types";
 import { Icon, type IconName } from "@/ui/icons";
 import { Button, cx, Label } from "@/ui/kit";
 import { Tinted } from "@/ui/Tinted";
-import PaperTile3D, { HAS_3D } from "@/ui/PaperTile3D";
+import Paper3D, { Paper3DThumb } from "@/paper3d/Paper3D";
+import type { Subject } from "@/paper3d/build";
 import { useState } from "react";
 import { readable } from "@/domain/palette";
 
 const day = (iso: string) => new Date(iso).toLocaleDateString("it-IT", { day: "numeric", month: "short" });
 
 /** Casella: illustrazione ricolorata se trovata, sagoma tenue con l'invito se ancora vuota. */
-function Box({ e, asset, icon, onOpen }: { e: AtlasEntry; asset: string; icon: IconName; onOpen: () => void }) {
+function Box({ e, asset, icon, onOpen, subject }: { e: AtlasEntry; asset: string; icon: IconName; onOpen: () => void; subject: Subject | null }) {
   const found = e.count > 0;
   const fallback = (
     <span className={cx("mx-auto my-3 grid aspect-square w-3/5 place-items-center rounded-full", found ? "text-white" : "border-2 border-dashed border-line text-mute")}
@@ -23,7 +24,8 @@ function Box({ e, asset, icon, onOpen }: { e: AtlasEntry; asset: string; icon: I
   return (
     <li className="contents"><button type="button" onClick={onOpen} className={cx("ritaglio flex flex-col p-2 pb-2.5 text-left transition active:scale-95", !found && "opacity-90")}>
       <div className="grid aspect-square place-items-center">
-        <Tinted name={asset} accent={e.color} muted={!found} small className="w-full" fallback={fallback} alt={found ? e.label : ""} />
+        {subject ? <Paper3DThumb subject={subject} muted={!found} className="w-full" alt={found ? e.label : ""} />
+          : <Tinted name={asset} accent={e.color} muted={!found} small className="w-full" fallback={fallback} alt={found ? e.label : ""} />}
       </div>
       <span className="mt-1 text-[13px] leading-tight font-medium" style={found ? { color: readable(e.color) } : undefined}>{e.label}</span>
       {found
@@ -32,6 +34,10 @@ function Box({ e, asset, icon, onOpen }: { e: AtlasEntry; asset: string; icon: I
     </button></li>
   );
 }
+
+/** Soggetto 3D di una casella: tessera per gli ambienti, palina per i luoghi, gettone per le forme. */
+const subjectOf = (group: string, id: string): Subject | null =>
+  group === "ambiente" ? { kind: "ambiente", id } : group === "luogo" ? { kind: "luogo", id } : group === "forma" ? { kind: "forma", id } : null;
 
 type Open = { e: AtlasEntry; group: string; asset: string; icon: IconName };
 
@@ -43,7 +49,7 @@ function Section({ title, group, list, asset, icon, onOpen }: { title: string; g
         <span className="num soft text-sm">{filled(list)} di {list.length}</span>
       </div>
       <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4">
-        {list.map((e) => <Box key={e.id} e={e} asset={asset(e.id)} icon={icon(e.id)} onOpen={() => onOpen({ e, group, asset: asset(e.id), icon: icon(e.id) })} />)}
+        {list.map((e) => <Box key={e.id} e={e} subject={subjectOf(group, e.id)} asset={asset(e.id)} icon={icon(e.id)} onOpen={() => onOpen({ e, group, asset: asset(e.id), icon: icon(e.id) })} />)}
       </ul>
     </section>
   );
@@ -74,17 +80,17 @@ export function Atlante({ data }: { data: Pick<CampaignData, "observations" | "v
 /** Scheda di una casella: la tessera grande (in 3D dove disponibile), quando è stata trovata e quante volte. */
 function Detail({ o, onBack }: { o: Open; onBack: () => void }) {
   const { e } = o, found = e.count > 0;
-  const solid = o.group === "ambiente" && HAS_3D.has(e.id);
+  const subject = subjectOf(o.group, e.id);
   return (
     <div className="space-y-4">
       <button type="button" onClick={onBack} className="soft -ml-1 inline-flex h-10 items-center gap-1.5 text-sm">
         <Icon name="close" className="!size-4" /> Torna all&apos;atlante
       </button>
       <div className="ritaglio relative overflow-hidden">
-        {solid
-          ? <PaperTile3D kind={e.id as "urbano"} accent={found ? e.color : undefined} className="aspect-square w-full" />
+        {subject
+          ? <Paper3D subject={subject} muted={!found} className="aspect-square w-full" />
           : <div className="grid aspect-square place-items-center p-6"><Tinted name={o.asset} accent={e.color} muted={!found} className="w-full" alt={e.label} /></div>}
-        {solid && <span className="label soft absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-card/80 px-2.5 py-1 whitespace-nowrap backdrop-blur">Trascina per girarla</span>}
+        {subject && <span className="label soft absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-card/80 px-2.5 py-1 whitespace-nowrap backdrop-blur">Trascina per girarla</span>}
       </div>
       <div>
         <h3 className="display text-[30px]" style={found ? { color: readable(e.color) } : undefined}>{e.label}</h3>

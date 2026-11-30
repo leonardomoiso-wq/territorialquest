@@ -1,21 +1,25 @@
-import HexField from "@/ui/HexField";
+import HomeHero from "./HomeHero";
+import { FORMS, SURVEY_FORM } from "@/domain/forms";
+
+const FORMS_ALL = [...FORMS, SURVEY_FORM];
+import { Paper3DThumb } from "@/paper3d/Paper3D";
 import Parallax from "@/ui/Parallax";
-import { ArrowIcon, Dock, Kick, Label, LinkButton, Logo, Ring, Tag } from "@/ui/kit";
+import { ArrowIcon, Dock, Label, LinkButton, Ring, Tag } from "@/ui/kit";
 import { BASE, HUE, INDICATOR, ON_INK } from "@/domain/palette";
 
 /* Testi: lessico in docs/LESSICO.md (campagna, uscita, rilievo, conferma, squadra, zona, regia). */
 
 const STORY = [
-  { title: "Parti", color: BASE.mute, body: "Apri la mappa della campagna e premi Parti. Le zone ancora da esplorare sono velate: l'app ti indica la più vicina." },
-  { title: "Cammina", color: ON_INK.cream, body: "Ogni zona che attraversi si accende, per te e per le altre squadre. Così nessuno torna dove si è già stati." },
-  { title: "Raccogli", color: HUE.glow, body: "Una foto, un passaggio di persone, una sensazione, un numero, una storia, un'idea. Scatti adesso, scrivi due righe quando ti fermi." },
-  { title: "Conferma", color: ON_INK.reliability, body: "Dove è passata un'altra squadra, verifichi i suoi rilievi sul posto. Un rilievo vale punti solo quando qualcun altro lo conferma." },
+  { title: "Parti", subject: { kind: "luogo", id: "altro" } as const, color: BASE.mute, body: "Apri la mappa della campagna e premi Parti. Le zone ancora da esplorare sono velate: l'app ti indica la più vicina." },
+  { title: "Cammina", subject: { kind: "ambiente", id: "verde" } as const, color: ON_INK.cream, body: "Ogni zona che attraversi si accende, per te e per le altre squadre. Così nessuno torna dove si è già stati." },
+  { title: "Raccogli", subject: { kind: "forma", id: "immagine" } as const, color: HUE.glow, body: "Una foto, un passaggio di persone, una sensazione, un numero, una storia, un'idea. Scatti adesso, scrivi due righe quando ti fermi." },
+  { title: "Conferma", subject: { kind: "forma", id: "indagine" } as const, color: ON_INK.reliability, body: "Dove è passata un'altra squadra, verifichi i suoi rilievi sul posto. Un rilievo vale punti solo quando qualcun altro lo conferma." },
 ];
 
 const SURFACES = [
-  { n: "01", name: "Campo", color: "var(--color-field)", title: "In tasca, durante l'uscita.", body: "Un rilievo in meno di trenta secondi: posizione, foto, due righe. Il resto si completa con calma, a fine giro." },
-  { n: "02", name: "Regia", color: "var(--color-desk)", title: "Chi organizza vede tutto.", body: "Tempi, aree, luoghi, squadre. Chi è in giro, che cosa manca, dove serve una mano. Un messaggio e arriva a tutti." },
-  { n: "03", name: "Mappa pubblica", color: "var(--color-feel)", title: "I risultati, per tutti.", body: "La mappa si colora con i rilievi confermati. Si proietta in sala, si apre dal telefono, e chiunque può aggiungere una foto o un ricordo." },
+  { n: "01", subject: { kind: "ambiente", id: "urbano" } as const, name: "Campo", color: "var(--color-field)", title: "In tasca, durante l'uscita.", body: "Un rilievo in meno di trenta secondi: posizione, foto, due righe. Il resto si completa con calma, a fine giro." },
+  { n: "02", subject: { kind: "luogo", id: "paesaggio" } as const, name: "Regia", color: "var(--color-desk)", title: "Chi organizza vede tutto.", body: "Tempi, aree, luoghi, squadre. Chi è in giro, che cosa manca, dove serve una mano. Un messaggio e arriva a tutti." },
+  { n: "03", subject: { kind: "ambiente", id: "acqua" } as const, name: "Mappa pubblica", color: "var(--color-feel)", title: "I risultati, per tutti.", body: "La mappa si colora con i rilievi confermati. Si proietta in sala, si apre dal telefono, e chiunque può aggiungere una foto o un ricordo." },
 ];
 
 const INDICATORS = [
@@ -29,46 +33,7 @@ export default function Home() {
   return (
     <Parallax>
     <main>
-      {/* ------------------------------------------------------------ scena */}
-      <section className="relative flex min-h-dvh flex-col overflow-hidden bg-[radial-gradient(120%_90%_at_50%_0%,var(--color-card)_0%,var(--color-paper)_55%,var(--color-paper-2)_100%)]">
-        {/* il territorio: un piano inclinato di esagoni che si raddrizza scorrendo, come la vista esplora */}
-        <div className="pointer-events-none absolute inset-x-[-20%] bottom-[-6%] h-[72%] [perspective:1100px]" aria-hidden>
-          <div data-depth={-60} data-rx0={56} data-rx={38} className="size-full origin-bottom will-change-transform [mask-image:linear-gradient(to_bottom,transparent_0%,black_35%)]">
-            <HexField className="size-full" />
-          </div>
-        </div>
-
-        <header className="relative z-10 flex items-start justify-between p-5 sm:p-7">
-          <Logo />
-          <div className="hidden flex-col items-center gap-1.5 sm:flex">
-            <span className="ruler h-2.5 w-56 text-ink/50" />
-            <Label>Copertura 62% – 3 squadre in giro</Label>
-          </div>
-          <span className="glass inline-flex h-9 items-center gap-2 rounded-full px-3.5">
-            <span className="size-2 rounded-full bg-glow" />
-            <span className="num text-sm">1 284</span>
-            <span className="label soft whitespace-nowrap">pt insieme</span>
-          </span>
-        </header>
-
-        <div className="relative z-10 mx-auto mt-[8dvh] max-w-4xl px-6 text-center">
-          <Kick n="01" className="animate-rise bg-card">Ricerca sul campo, in squadra</Kick>
-          <h1 className="display mt-6 animate-rise text-[clamp(2.75rem,8vw,6.5rem)] [animation-delay:80ms]">
-            Cammini, e la mappa <span className="text-leaf">si accende.</span>
-          </h1>
-          <p className="soft mx-auto mt-6 max-w-xl animate-rise text-lg leading-snug tracking-[-0.01em] [animation-delay:160ms]">
-            Un gioco di squadra per conoscere un territorio a piedi: si osserva, si fotografa, si raccolgono dati e racconti.
-            Nessuna classifica: si vince quando il luogo è conosciuto, da tutti.
-          </p>
-        </div>
-
-        <div className="relative z-10 mt-auto flex justify-center pb-28">
-          <span className="label inline-flex items-center gap-2 rounded-full bg-card/80 px-3 py-1.5 backdrop-blur">
-            <span className="inline-block h-5 w-3 rounded-full border border-current/60 after:mx-auto after:mt-1 after:block after:size-1 after:animate-bounce after:rounded-full after:bg-current" />
-            Scorri
-          </span>
-        </div>
-      </section>
+      <HomeHero />
 
       {/* ---------------------------------------------------------- storia */}
       <section className="on-ink px-6 py-28">
@@ -81,7 +46,8 @@ export default function Home() {
             {STORY.map((s, i) => (
               <li key={s.title} className="flex min-h-64 flex-col bg-ink p-7">
                 <span className="label soft">{String(i + 1).padStart(2, "0")}</span>
-                <h3 className="serif mt-auto pt-8 text-[34px]">{s.title}</h3>
+                <Paper3DThumb subject={s.subject} className="mx-auto -mb-2 mt-2 aspect-square w-40 transition duration-500 hover:-translate-y-1 hover:rotate-2" />
+                <h3 className="serif mt-auto pt-4 text-[34px]">{s.title}</h3>
                 <p className="soft mt-2 text-sm leading-snug">{s.body}</p>
               </li>
             ))}
@@ -107,9 +73,9 @@ export default function Home() {
                   <Tag color={s.color}>{s.name}</Tag>
                   <span className="label soft">{s.n}</span>
                 </div>
-                <h3 className="display mt-24 text-[30px]">{s.title}</h3>
+                <Paper3DThumb subject={s.subject} className="mx-auto my-2 aspect-square w-44 transition duration-500 group-hover:-translate-y-2 group-hover:rotate-3" />
+                <h3 className="display text-[30px]">{s.title}</h3>
                 <p className="soft mt-3 text-[15px] leading-snug">{s.body}</p>
-                <span className="absolute -top-10 -right-10 size-40 rounded-full opacity-15 blur-2xl transition duration-700 group-hover:opacity-35" style={{ background: s.color }} />
               </article>
             ))}
           </div>
@@ -118,7 +84,6 @@ export default function Home() {
 
       {/* ----------------------------------------------------- cooperazione */}
       <section className="on-ink relative overflow-hidden px-6 py-28">
-        <HexField dark density={22} className="absolute inset-0 size-full opacity-60 [mask-image:radial-gradient(70%_60%_at_80%_100%,black,transparent)]" />
         <div className="relative mx-auto max-w-6xl">
           <Label>Si gioca insieme</Label>
           <h2 className="display mt-3 max-w-3xl text-[clamp(2rem,5vw,3.75rem)]">
@@ -137,6 +102,18 @@ export default function Home() {
                 <p className="soft mt-2 text-sm leading-snug">{i.body}</p>
               </div>
             ))}
+          </div>
+
+          <div className="mt-14">
+            <Label>Sette modi di raccogliere</Label>
+            <ul className="mt-4 grid grid-cols-4 gap-2 sm:grid-cols-7">
+              {FORMS_ALL.map((f) => (
+                <li key={f.id} className="text-center">
+                  <Paper3DThumb subject={{ kind: "forma", id: f.id }} alt={f.label} className="mx-auto aspect-square w-full max-w-28 transition duration-500 hover:-translate-y-1" />
+                  <span className="soft text-[13px]">{f.label}</span>
+                </li>
+              ))}
+            </ul>
           </div>
 
           <div className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-panel border hairline px-7 py-5">

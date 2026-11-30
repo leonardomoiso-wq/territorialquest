@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { recoveryQuestion, resetPassword, setRecovery, signIn, signUp, useSession } from "@/lib/data";
 import { useAction } from "@/lib/hooks";
-import Topo from "@/ui/Topo";
+import Island from "@/paper3d/Island";
 import { Button, Field, Label, Logo, Notice } from "@/ui/kit";
 import { SecretFields, type Secret } from "@/ui/Recovery";
 
@@ -72,11 +72,13 @@ function Form() {
   }[mode];
 
   return (
-    <main className="on-ink relative grid min-h-dvh grid-rows-[auto_1fr] overflow-hidden p-5 sm:p-7">
-      <Topo seed={3.3} cx={0.95} cy={0.85} n={15} className="pointer-events-none absolute inset-0 size-full" opacity={0.13} />
-      <Link href="/" className="relative"><Logo /></Link>
-      <div className="relative mx-auto w-full max-w-sm self-center py-12">
-        <h1 className="serif animate-rise text-[64px]" key={mode}>{title}</h1>
+    <main className="on-paper relative grid min-h-dvh grid-rows-[auto_auto_1fr] overflow-hidden p-5 sm:p-7 lg:grid-cols-2 lg:grid-rows-[auto_1fr]">
+      <Link href="/" className="relative lg:col-span-2"><Logo /></Link>
+      {/* l'isola si accende man mano che si compila: email, password, ingresso */}
+      <Island progress={() => (busy ? 1 : 0.12 + (email.includes("@") ? 0.3 : 0) + Math.min(0.3, password.length * 0.04))} turn={0.6}
+        className="-mx-5 h-[26dvh] min-h-44 sm:-mx-7 lg:order-2 lg:h-auto" />
+      <div className="relative mx-auto w-full max-w-sm self-start pb-12 lg:self-center">
+        <h1 className="serif animate-rise text-[clamp(2.75rem,11vw,4rem)]" key={mode}>{title}</h1>
         <p className="soft mt-3 animate-rise [animation-delay:60ms]">{lead}</p>
 
         {sent ? (

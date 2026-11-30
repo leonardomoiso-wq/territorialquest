@@ -1,6 +1,7 @@
 "use client";
 
 import { Icon } from "@/ui/icons";
+import { Paper3DThumb } from "@/paper3d/Paper3D";
 import { FEELINGS, FLOW_MODES, FORMS, formOf, INTENSITY, LENSES, perHour, SENSES, type Form, type FormData, type Lens } from "@/domain/forms";
 import type { Theme } from "@/domain/types";
 import { Area, Button, cx, Field, Label, Notice, PlusIcon, Sheet } from "@/ui/kit";
@@ -48,10 +49,8 @@ export function FormPicker({ open, onClose, onPick }: { open: boolean; onClose: 
         {FORMS.map((f) => (
           <button key={f.id} onClick={() => onPick(f.id)}
             className="surface group flex min-h-32 flex-col rounded-card border hairline p-4 text-left transition duration-300 hover:-translate-y-0.5 hover:shadow-soft">
-            <span className="grid size-10 place-items-center rounded-full text-white transition group-hover:scale-110" style={{ background: f.color }}>
-              <FormIcon form={f.id} />
-            </span>
-            <span className="mt-auto pt-4 text-[19px] tracking-[-0.02em]">{f.label}</span>
+            <Paper3DThumb subject={{ kind: "forma", id: f.id }} className="-mt-2 -ml-2 size-20 transition duration-300 group-hover:-translate-y-1 group-hover:rotate-6" />
+            <span className="mt-auto pt-1 text-[19px] tracking-[-0.02em]">{f.label}</span>
             <span className="soft mt-0.5 text-xs leading-tight">{f.hint}</span>
           </button>
         ))}

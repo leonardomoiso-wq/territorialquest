@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Details, emptyEntry, FormPicker, FormTag, type Entry } from "@/campo/Collect";
 import { Atlante } from "@/campo/Atlante";
+import { Paper3DThumb } from "@/paper3d/Paper3D";
 import { Diario } from "@/campo/Diario";
 import { Celebration, Recap, type Cheer, type WalkSummary } from "@/campo/Moments";
 import Story from "@/campo/Story";
@@ -722,6 +723,13 @@ export default function Campo() {
           const close = d != null && d <= p.radius_m + 25;
           return (
             <div className="space-y-4">
+              {/* la palina del luogo: grigia finché non si arriva, colorata all'arrivo */}
+              <div className="-my-2 flex items-center gap-3">
+                <Paper3DThumb subject={{ kind: "luogo", id: categoryOf(p.category).id }} muted={!arrived} className="size-28 shrink-0" alt={categoryOf(p.category).label} />
+                <p className="soft text-sm leading-snug">
+                  {arrived ? (detailed ? "Completato dalla tua squadra: arrivo e rilievo confermato." : "Raggiunto. Manca un rilievo fatto qui, confermato da un'altra squadra.") : "Da raggiungere: la palina si colora quando arrivi."}
+                </p>
+              </div>
               {p.images.length > 0 && (
                 <div className="-mx-6 flex snap-x snap-mandatory gap-2 overflow-x-auto px-6 sm:-mx-8 sm:px-8">
                   {p.images.map((path) => /* eslint-disable-next-line @next/next/no-img-element */ <img key={path} src={mediaUrl(path) ?? ""} alt="" className="h-52 w-[85%] shrink-0 snap-center rounded-card object-cover sm:w-[70%]" />)}

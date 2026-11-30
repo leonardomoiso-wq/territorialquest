@@ -41,3 +41,13 @@ Componenti di dominio riutilizzabili: `FormTag`, `FormIcon` (`src/campo/Collect.
 - Rilievi, contributi e strati di punti usano sorgenti a grappolo (`cluster: true`, raggio 44, fino allo zoom 15): un tocco sul grappolo chiama `getClusterExpansionZoom`. I numeri sui grappoli richiedono i caratteri della mappa di base. I luoghi si raggruppano solo da lontano (fino allo zoom 12, grappolo chiaro con bordo rosso mattone); da vicino sono singoli, con dimensione proporzionata allo zoom, cerchio del raggio d'arrivo e nome dallo zoom 14. Un punto di uno strato già diventato luogo non viene disegnato due volte. Scegliere un luogo dall'elenco lo inquadra.
 - `PointSheet` (`src/ui/Layers.tsx`) e le schede dei luoghi includono `Community` e aprono `ContributeSheet` (`src/ui/Contribute.tsx`).
 - Le colonne laterali delle sezioni con mappa (Luoghi, Aree) scorrono da sole su schermi larghi (`lg:sticky lg:overflow-y-auto`, alte quanto lo schermo), così la mappa resta ferma; l'elenco dei luoghi ha ricerca e filtro per tipo.
+
+
+## Carta 3D (`src/paper3d/`)
+
+Costruttori in `build.ts` (`buildTile`, `buildSign`, `buildToken`, `buildSubject`, `stage`, `frame`, `mutedHex`): strati estrusi,
+bordo `EdgesGeometry` a inchiostro, icone del set stampate con `SVGLoader.pointsToStroke`. `runtime.ts`: three.js caricato al bisogno,
+`useThumb` con un solo renderer condiviso (una miniatura per fotogramma, cache in data URL). Una sola scena viva per pagina
+(`Paper3D` o `Island`): il limite dei contesti WebGL è circa 16. Elementi con `userData.grow` crescono nell'animazione.
+Pagine: Home (isola a scorrimento, gesti, spazi, sette gettoni), Accedi ed Entra (isola che si accende compilando),
+Regia (isola accesa), racconto di Campo, Atlante, scelta della forma, scheda del luogo.

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { claimOrganizer, isOrganizer, signIn, signOut, signUp, useSession } from "@/lib/data";
 import { useAction } from "@/lib/hooks";
-import Topo from "@/ui/Topo";
+import Island from "@/paper3d/Island";
 import { Button, Field, Label, Logo, Notice, Spinner } from "@/ui/kit";
 
 /**
@@ -51,7 +51,8 @@ export default function Regia() {
 
   return (
     <main className="on-ink relative grid min-h-dvh grid-rows-[auto_1fr] overflow-hidden p-5 sm:p-7">
-      <Topo seed={1.2} cx={0.9} cy={0.95} n={16} className="pointer-events-none absolute inset-0 size-full" opacity={0.15} />
+      {/* la regia vede la mappa intera, accesa */}
+      <Island progress={() => 1} turn={0} className="pointer-events-none absolute inset-x-0 bottom-0 h-[45%] opacity-90 lg:inset-y-0 lg:right-0 lg:left-1/2 lg:h-auto" />
       <div className="relative flex items-center justify-between">
         <Link href="/"><Logo /></Link>
         <span className="cartello text-glow">Regia</span>
