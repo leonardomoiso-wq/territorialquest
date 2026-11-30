@@ -372,48 +372,83 @@ export function mutedHex(hex: string): string {
 }
 
 /* ------------------------------------------------------------- figura */
-/** Figura di carta in piedi: chi gioca, nel colore della squadra, con il suo personaggio. Alta circa 1 unità. */
+/** Sagoma di carta nel piano verticale: forma 2D estrusa in profondità, alla quota z. */
+function cut(c: Ctx, shape: T3.Shape, depth: number, z: number, hex: string, outline = true): T3.Mesh {
+  const g = new c.T.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 14 });
+  g.translate(0, 0, z - depth / 2);
+  return piece(c, g, hex, outline);
+}
+const rect = (c: Ctx, x0: number, y0: number, x1: number, y1: number, r = 0) => {
+  const s = new c.T.Shape();
+  if (!r) { s.moveTo(x0, y0); s.lineTo(x1, y0); s.lineTo(x1, y1); s.lineTo(x0, y1); s.closePath(); return s; }
+  s.moveTo(x0 + r, y0); s.lineTo(x1 - r, y0); s.quadraticCurveTo(x1, y0, x1, y0 + r); s.lineTo(x1, y1 - r); s.quadraticCurveTo(x1, y1, x1 - r, y1);
+  s.lineTo(x0 + r, y1); s.quadraticCurveTo(x0, y1, x0, y1 - r); s.lineTo(x0, y0 + r); s.quadraticCurveTo(x0, y0, x0 + r, y0); return s;
+};
+const disc = (c: Ctx, x: number, y: number, r: number, from = 0, to = Math.PI * 2) => {
+  const s = new c.T.Shape(); s.absarc(x, y, r, from, to, false); if (to - from < Math.PI * 2) s.closePath(); return s;
+};
+
+/**
+ * Personaggio in carta ritagliata: una sagoma in piedi, a strati con spessore e bordo a inchiostro,
+ * come le tessere e le paline. Tre personaggi; maglia nel colore della squadra. Alto circa 1,15 unità.
+ */
 export function buildFigure(c: Ctx, color: string, code?: string | null): T3.Group {
-  const av = decodeAvatar(code), tone = TONES[av.tone];
+  const av = decodeAvatar(code), tone = TONES[av.tone], dark = mixHex(color, BASE.ink, 0.25);
   const g = new c.T.Group();
-  g.add(slab(c, ring(c, 0.32, 48), 0.04, 0, mixHex(color, BASE.edge, 0.55), false));
-  for (const x of [-0.07, 0.07]) { const leg = piece(c, new c.T.BoxGeometry(0.09, 0.32, 0.1), tone, false); leg.position.set(x, 0.2, 0); g.add(leg); }
-  const body = piece(c, new c.T.CylinderGeometry(0.15, 0.17, 0.36, 10), color); body.position.y = 0.54; g.add(body);
-  for (const x of [-0.19, 0.19]) { const arm = piece(c, new c.T.BoxGeometry(0.06, 0.26, 0.07), color); arm.position.set(x, 0.55, 0); arm.rotation.z = x > 0 ? -0.2 : 0.2; g.add(arm); }
-  const head = piece(c, new c.T.IcosahedronGeometry(0.13, 1), BASE.edge); head.position.y = 0.86; g.add(head);
-  // occhi a inchiostro: la figura guarda in avanti
-  const eye = new c.T.SphereGeometry(0.016, 6, 6); c.keep(eye);
-  for (const x of [-0.045, 0.045]) { const e = new c.T.Mesh(eye, c.mat(BASE.ink)); e.position.set(x, 0.88, 0.12); g.add(e); }
+  // basetta tonda di carta
+  g.add(slab(c, ring(c, 0.36, 48), 0.03, 0, BASE.ink, false));
+  g.add(slab(c, ring(c, 0.34, 48), 0.05, 0.03, mixHex(color, BASE.edge, 0.6)));
+  const fig = new c.T.Group(); fig.position.y = 0.08; g.add(fig);
+  const D = 0.09; // spessore della carta della sagoma
 
-  // cappello
-  if (av.hat === "berretto") {
-    const cap = piece(c, new c.T.SphereGeometry(0.14, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), tone); cap.position.y = 0.9; g.add(cap);
-    const visor = piece(c, new c.T.BoxGeometry(0.16, 0.02, 0.12), tone); visor.position.set(0, 0.905, 0.15); g.add(visor);
-  } else if (av.hat === "cappello") {
-    const brim = piece(c, new c.T.CylinderGeometry(0.26, 0.26, 0.025, 20), tone); brim.position.y = 0.95; g.add(brim);
-    const crown = piece(c, new c.T.CylinderGeometry(0.12, 0.14, 0.12, 16), tone); crown.position.y = 1.02; g.add(crown);
-  } else if (av.hat === "cuffia") {
-    const beanie = piece(c, new c.T.SphereGeometry(0.145, 12, 8, 0, Math.PI * 2, 0, Math.PI / 1.9), tone); beanie.position.y = 0.89; g.add(beanie);
-    const pom = piece(c, new c.T.IcosahedronGeometry(0.045, 0), BASE.edge); pom.position.y = 1.04; g.add(pom);
-  } else if (av.hat === "caschetto") {
-    const helm = piece(c, new c.T.SphereGeometry(0.155, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2.1), HUE.glow); helm.position.y = 0.89; g.add(helm);
-    const rim = piece(c, new c.T.CylinderGeometry(0.19, 0.19, 0.02, 18), HUE.glow); rim.position.y = 0.9; g.add(rim);
+  // dietro: zaino (esploratrice)
+  if (av.char === "esploratrice") {
+    fig.add(cut(c, rect(c, -0.2, 0.38, 0.2, 0.74, 0.05), 0.1, -0.1, tone));
+    fig.add(cut(c, rect(c, -0.2, 0.62, 0.2, 0.74, 0.05), 0.11, -0.1, mixHex(tone, BASE.edge, 0.3)));
   }
+  // gambe e scarpe
+  for (const x of [-0.11, 0.03]) {
+    fig.add(cut(c, rect(c, x, 0.04, x + 0.08, 0.4), D, 0, av.char === "naturalista" ? mixHex(tone, BASE.ink, 0.2) : tone));
+    fig.add(cut(c, rect(c, x - 0.01, 0, x + 0.11, 0.06, 0.02), D + 0.02, 0.01, BASE.ink, false));
+  }
+  // busto: trapezio con spalle tonde
+  const torso = new c.T.Shape();
+  torso.moveTo(-0.16, 0.36); torso.lineTo(0.16, 0.36); torso.lineTo(0.19, 0.7);
+  torso.quadraticCurveTo(0.19, 0.8, 0.1, 0.8); torso.lineTo(-0.1, 0.8); torso.quadraticCurveTo(-0.19, 0.8, -0.19, 0.7); torso.closePath();
+  fig.add(cut(c, torso, D, 0, color));
+  // braccia
+  fig.add(cut(c, rect(c, -0.26, 0.42, -0.18, 0.76, 0.035), D, 0.005, dark));
+  fig.add(cut(c, rect(c, 0.18, 0.42, 0.26, 0.76, 0.035), D, 0.005, dark));
+  // collo e testa
+  fig.add(cut(c, rect(c, -0.04, 0.78, 0.04, 0.84), D * 0.8, 0, BASE.edge, false));
+  fig.add(cut(c, disc(c, 0, 0.95, 0.13), D, 0, BASE.edge));
+  // occhi e guance
+  const eye = new c.T.CylinderGeometry(0.014, 0.014, 0.01, 8); eye.rotateX(Math.PI / 2); c.keep(eye);
+  for (const x of [-0.045, 0.045]) { const e = new c.T.Mesh(eye, c.mat(BASE.ink)); e.position.set(x, 0.95, D / 2 + 0.006); fig.add(e); }
+  const cheek = new c.T.CylinderGeometry(0.018, 0.018, 0.008, 8); cheek.rotateX(Math.PI / 2); c.keep(cheek);
+  for (const x of [-0.075, 0.075]) { const e = new c.T.Mesh(cheek, c.mat(mixHex(HUE.brick, BASE.edge, 0.5))); e.position.set(x, 0.91, D / 2 + 0.005); fig.add(e); }
 
-  // oggetto
-  if (av.item === "zaino") {
-    const pack = piece(c, new c.T.BoxGeometry(0.22, 0.26, 0.11), tone); pack.position.set(0, 0.57, -0.17); g.add(pack);
-    const flap = piece(c, new c.T.BoxGeometry(0.22, 0.06, 0.12), mixHex(tone, BASE.edge, 0.3)); flap.position.set(0, 0.7, -0.17); g.add(flap);
-  } else if (av.item === "macchina") {
-    const cam = piece(c, new c.T.BoxGeometry(0.16, 0.1, 0.07), BASE.ink); cam.position.set(0, 0.6, 0.2); g.add(cam);
-    const lens = piece(c, new c.T.CylinderGeometry(0.035, 0.035, 0.06, 10), tone); lens.rotation.x = Math.PI / 2; lens.position.set(0, 0.6, 0.26); g.add(lens);
-  } else if (av.item === "mappa") {
-    const map = piece(c, new c.T.BoxGeometry(0.26, 0.18, 0.012), BASE.edge); map.position.set(0, 0.6, 0.2); map.rotation.x = -0.35; g.add(map);
-    const fold = piece(c, new c.T.BoxGeometry(0.008, 0.18, 0.014), tone, false); fold.position.set(0, 0.6, 0.205); fold.rotation.x = -0.35; g.add(fold);
-  } else if (av.item === "bastone") {
-    const stick = piece(c, new c.T.CylinderGeometry(0.018, 0.018, 0.85, 6), tone); stick.position.set(0.26, 0.43, 0.06); stick.rotation.z = -0.08; g.add(stick);
-  } else if (av.item === "binocolo") {
-    for (const x of [-0.045, 0.045]) { const b = piece(c, new c.T.CylinderGeometry(0.035, 0.035, 0.1, 10), tone); b.rotation.x = Math.PI / 2; b.position.set(x, 0.62, 0.18); g.add(b); }
+  if (av.char === "esploratrice") {
+    // capelli: calotta e chignon; spallacci dello zaino
+    fig.add(cut(c, disc(c, 0, 0.97, 0.145, 0, Math.PI), D + 0.03, -0.005, tone));
+    fig.add(cut(c, disc(c, 0, 1.12, 0.06), D, -0.01, tone));
+    for (const x of [-0.13, 0.09]) fig.add(cut(c, rect(c, x, 0.46, x + 0.04, 0.8), 0.012, D / 2 + 0.006, mixHex(tone, BASE.ink, 0.15), false));
+  } else if (av.char === "cartografo") {
+    // coppola con visiera, sciarpa, rotolo di mappa sotto il braccio
+    fig.add(cut(c, disc(c, 0, 1.0, 0.15, 0, Math.PI), D + 0.04, 0, tone));
+    fig.add(cut(c, rect(c, -0.02, 0.985, 0.24, 1.02, 0.015), D + 0.04, 0.01, mixHex(tone, BASE.ink, 0.2)));
+    fig.add(cut(c, rect(c, -0.15, 0.74, 0.15, 0.82, 0.03), D + 0.03, 0.005, mixHex(tone, BASE.edge, 0.35)));
+    const roll = piece(c, new c.T.CylinderGeometry(0.045, 0.045, 0.42, 14), BASE.edge);
+    roll.rotation.z = 1.15; roll.position.set(0.08, 0.5, D / 2 + 0.05); fig.add(roll);
+    const tie = piece(c, new c.T.CylinderGeometry(0.048, 0.048, 0.03, 14), HUE.brick, false);
+    tie.rotation.z = 1.15; tie.position.set(0.08, 0.5, D / 2 + 0.05); fig.add(tie);
+  } else {
+    // cappello a tesa larga, binocolo al collo, bastone
+    fig.add(cut(c, rect(c, -0.27, 1.02, 0.27, 1.06, 0.02), D + 0.08, 0, tone));
+    fig.add(cut(c, rect(c, -0.13, 1.05, 0.13, 1.16, 0.04), D + 0.02, 0, mixHex(tone, BASE.ink, 0.15)));
+    fig.add(cut(c, rect(c, -0.13, 1.05, 0.13, 1.08), D + 0.03, 0, mixHex(tone, BASE.edge, 0.4), false));
+    for (const x of [-0.05, 0.05]) fig.add(cut(c, disc(c, x, 0.62, 0.042), 0.05, D / 2 + 0.03, BASE.ink));
+    fig.add(cut(c, rect(c, 0.3, 0.0, 0.33, 0.92, 0.01), 0.04, 0.02, mixHex(HUE.rust, BASE.ink, 0.2)));
   }
   return g;
 }

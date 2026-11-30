@@ -1,36 +1,28 @@
 import { BASE, HUE } from "@/domain/palette";
 
-/** Personaggio di chi gioca: cappello, oggetto in mano, colore dei vestiti. Il corpo prende il colore della squadra. */
-export const HATS = [
-  { id: "nessuno", label: "Niente" },
-  { id: "berretto", label: "Berretto" },
-  { id: "cappello", label: "Cappello" },
-  { id: "cuffia", label: "Cuffia" },
-  { id: "caschetto", label: "Caschetto" },
+/**
+ * Personaggio di chi gioca: una sagoma di carta tra tre, più un colore (capelli, cappello, pantaloni).
+ * La maglia prende sempre il colore della squadra, così i compagni si riconoscono.
+ */
+export const CHARACTERS = [
+  { id: "esploratrice", label: "Esploratrice", hint: "Zaino in spalla" },
+  { id: "cartografo", label: "Cartografo", hint: "Mappa sotto il braccio" },
+  { id: "naturalista", label: "Naturalista", hint: "Binocolo e bastone" },
 ] as const;
-export const ITEMS = [
-  { id: "zaino", label: "Zaino" },
-  { id: "macchina", label: "Macchina foto" },
-  { id: "mappa", label: "Mappa" },
-  { id: "bastone", label: "Bastone" },
-  { id: "binocolo", label: "Binocolo" },
-] as const;
-/** Colori di cappello, pantaloni e accessori. */
+/** Colori di capelli, cappello e pantaloni. */
 export const TONES = [BASE.ink, HUE.glow, HUE.river, HUE.brick, HUE.leaf, HUE.plum] as const;
 
-export type Hat = (typeof HATS)[number]["id"];
-export type Item = (typeof ITEMS)[number]["id"];
-export interface Avatar { hat: Hat; item: Item; tone: number }
+export type Character = (typeof CHARACTERS)[number]["id"];
+export interface Avatar { char: Character; tone: number }
 
-export const DEFAULT_AVATAR: Avatar = { hat: "berretto", item: "zaino", tone: 0 };
+export const DEFAULT_AVATAR: Avatar = { char: "esploratrice", tone: 0 };
 
-/** Codice compatto salvato nel profilo: «cappello.oggetto.colore». */
-export const encodeAvatar = (a: Avatar) => `${a.hat}.${a.item}.${a.tone}`;
+/** Codice salvato nel profilo: «personaggio.carta.colore» (il secondo campo resta per compatibilità). */
+export const encodeAvatar = (a: Avatar) => `${a.char}.carta.${a.tone}`;
 export function decodeAvatar(code: string | null | undefined): Avatar {
-  const [hat, item, tone] = (code ?? "").split(".");
+  const [char, , tone] = (code ?? "").split(".");
   return {
-    hat: (HATS.find((h) => h.id === hat)?.id ?? DEFAULT_AVATAR.hat),
-    item: (ITEMS.find((i) => i.id === item)?.id ?? DEFAULT_AVATAR.item),
+    char: CHARACTERS.find((c) => c.id === char)?.id ?? DEFAULT_AVATAR.char,
     tone: Math.min(TONES.length - 1, Math.max(0, Number(tone) || 0)),
   };
 }
