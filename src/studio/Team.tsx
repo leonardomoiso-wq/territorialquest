@@ -6,6 +6,7 @@ import { ago, isOnline } from "@/domain/time";
 import { FIELD_ROLES, type Membership, type Role, type Team as TeamT } from "@/domain/types";
 import { deleteTeam, removeMember, saveTeam, updateMember } from "@/lib/data";
 import { useAction } from "@/lib/hooks";
+import { InviteSheet } from "@/ui/Invite";
 import { Button, Card, Dot, Empty, Field, Label, Notice, PlusIcon, SectionTitle, Sheet, Tag } from "@/ui/kit";
 import { PALETTE, Swatches, type Ctx } from "./shared";
 
@@ -14,6 +15,7 @@ const selectClass = "h-8 rounded-full border hairline bg-transparent px-2.5 text
 export default function Team({ data, me, now, refresh }: Ctx) {
   const c = data.campaign;
   const ind = useMemo(() => indicators(data), [data]);
+  const [invite, setInvite] = useState<TeamT | null | "campagna">(null);
   const [draft, setDraft] = useState<(Partial<TeamT> & { name: string; color: string }) | null>(null);
   const [copied, setCopied] = useState(false);
   const { busy, error, run } = useAction();
@@ -64,15 +66,18 @@ export default function Team({ data, me, now, refresh }: Ctx) {
         <div>
           <Label>Codice per entrare</Label>
           <div className="num mt-2 text-[clamp(2.5rem,7vw,4.5rem)] leading-none tracking-[0.2em] text-glow">{c.join_code}</div>
-          <p className="soft mt-3 max-w-md text-sm">Condividilo con i giocatori: lo inseriscono in «Entra con un codice» dopo aver creato il profilo.</p>
+          <p className="soft mt-3 max-w-md text-sm">Condividilo con chi gioca. Per mandare qualcuno direttamente in una squadra usa «Invita» nella squadra.</p>
         </div>
-        <Button variant="outline" onClick={copy}>{copied ? "Link copiato ✓" : "Copia il link di invito"}</Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={copy}>{copied ? "Link copiato" : "Copia il link"}</Button>
+          <Button variant="glow" onClick={() => setInvite("campagna")}>Codice QR</Button>
+        </div>
       </section>
 
       {error && <Notice tone="error">{error}</Notice>}
 
       <section>
-        <SectionTitle kicker={`${players.length} giocatori`} title="Team" action={<Button onClick={() => setDraft({ name: "", color: PALETTE[data.teams.length % PALETTE.length] })}><PlusIcon /> Nuova squadra</Button>} />
+        <SectionTitle kicker={`${players.length} giocatori`} title="Squadre" action={<Button onClick={() => setDraft({ name: "", color: PALETTE[data.teams.length % PALETTE.length] })}><PlusIcon /> Nuova squadra</Button>} />
         {data.teams.length === 0 ? (
           <Empty title="Ancora nessuna squadra.">Crea le squadre: i giocatori sceglieranno il proprio entrando, oppure li assegni tu da qui.</Empty>
         ) : (
@@ -86,6 +91,7 @@ export default function Team({ data, me, now, refresh }: Ctx) {
                   <div className="flex items-center gap-3">
                     <span className="size-4 rounded-full" style={{ background: t.color }} />
                     <h3 className="display flex-1 text-[24px]">{t.name}</h3>
+                    <Button size="sm" variant="outline" onClick={() => setInvite(t)}>Invita</Button>
                     <Button size="sm" variant="ghost" onClick={() => setDraft({ ...t })}>Modifica</Button>
                   </div>
                   <div className="mt-4 grid grid-cols-3 gap-3 border-y hairline py-4">
@@ -123,6 +129,7 @@ export default function Team({ data, me, now, refresh }: Ctx) {
         </Card>
       </section>
 
+      <InviteSheet open={!!invite} onClose={() => setInvite(null)} code={c.join_code} campaign={c.name} team={invite && invite !== "campagna" ? invite : null} />
       <Sheet open={!!draft} onClose={() => setDraft(null)} kicker={draft?.id ? "Modifica squadra" : "Nuova squadra"} title="Chi esplora insieme">
         {draft && (
           <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); run(async () => { await saveTeam({ ...draft, campaign_id: c.id, name: draft.name.trim() }); await refresh(); setDraft(null); }); }}>

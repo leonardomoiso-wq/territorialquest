@@ -202,6 +202,25 @@ export const updateMember = (id: string, patch: Partial<Pick<Membership, "team_i
   unwrap(db().from("memberships").update(patch).eq("id", id));
 export const removeMember = (id: string) => unwrap(db().from("memberships").delete().eq("id", id));
 
+/* ------------------------------------------------------------ personaggio */
+const avatarKey = (userId: string) => `tq-avatar-${userId}`;
+/** Personaggi dei membri (dal profilo; se la colonna non c'è ancora, solo il proprio dal dispositivo). */
+export async function loadAvatars(userIds: string[], me?: string): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  if (userIds.length) {
+    const { data, error } = await db().from("profiles").select("id, avatar").in("id", userIds);
+    if (!error) for (const r of (data ?? []) as { id: string; avatar: string | null }[]) if (r.avatar) out[r.id] = r.avatar;
+  }
+  if (me && !out[me]) { try { const v = localStorage.getItem(avatarKey(me)); if (v) out[me] = v; } catch { /* memoria non disponibile */ } }
+  return out;
+}
+/** Salva il personaggio; restituisce false se il database non è ancora aggiornato (resta sul dispositivo). */
+export async function saveAvatar(userId: string, code: string): Promise<boolean> {
+  try { localStorage.setItem(avatarKey(userId), code); } catch { /* memoria non disponibile */ }
+  const { error } = await db().from("profiles").update({ avatar: code }).eq("id", userId);
+  return !error;
+}
+
 export const joinCampaign = (code: string) => unwrap<string>(db().rpc("join_campaign", { code }));
 export const chooseTeam = (campaignId: string, teamId: string | null, role: FieldRole | null) =>
   unwrap(db().rpc("choose_team", { c: campaignId, t: teamId, r: role }));

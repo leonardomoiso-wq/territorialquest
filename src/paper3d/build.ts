@@ -10,11 +10,13 @@ import { ENVIRONMENTS } from "@/domain/environment";
 import { BASE, ENV_COLOR, FORM_COLOR, HUE, PLACE_COLOR } from "@/domain/palette";
 import { PLACE_CATEGORIES } from "@/domain/types";
 import { ICONS } from "@/ui/icons";
+import { decodeAvatar, TONES } from "@/domain/avatar";
 
 export type Subject =
   | { kind: "ambiente"; id: string }
   | { kind: "luogo"; id: string }
-  | { kind: "forma"; id: string };
+  | { kind: "forma"; id: string }
+  | { kind: "figura"; id: string };
 
 export const subjectKey = (s: Subject) => `${s.kind}-${s.id}`;
 export const ENV_IDS = ENVIRONMENTS.map((e) => e.id);
@@ -24,6 +26,7 @@ export const PLACE_IDS = PLACE_CATEGORIES.map((c) => c.id);
 export function accentOf(s: Subject): string {
   if (s.kind === "ambiente") return ENV_COLOR[s.id as keyof typeof ENV_COLOR]?.color ?? HUE.leaf;
   if (s.kind === "luogo") return PLACE_COLOR[s.id as keyof typeof PLACE_COLOR] ?? BASE.graphite;
+  if (s.kind === "figura") return HUE.leaf;
   return FORM_COLOR[s.id as keyof typeof FORM_COLOR] ?? HUE.leaf;
 }
 
@@ -326,6 +329,7 @@ export function buildToken(c: Ctx, id: string, accent: string = FORM_COLOR[id as
 }
 
 export function buildSubject(c: Ctx, s: Subject, accent?: string): T3.Group {
+  if (s.kind === "figura") return buildFigure(c, accent ?? HUE.leaf, s.id);
   if (s.kind === "ambiente") return buildTile(c, s.id, accent);
   if (s.kind === "luogo") return buildSign(c, s.id, accent);
   return buildToken(c, s.id, accent);
@@ -368,13 +372,81 @@ export function mutedHex(hex: string): string {
 }
 
 /* ------------------------------------------------------------- figura */
-/** Figura di carta in piedi: chi gioca, nel colore della squadra. Alta circa 1 unità. */
-export function buildFigure(c: Ctx, color: string): T3.Group {
+/** Figura di carta in piedi: chi gioca, nel colore della squadra, con il suo personaggio. Alta circa 1 unità. */
+export function buildFigure(c: Ctx, color: string, code?: string | null): T3.Group {
+  const av = decodeAvatar(code), tone = TONES[av.tone];
   const g = new c.T.Group();
-  const base = slab(c, ring(c, 0.32, 48), 0.04, 0, mixHex(color, BASE.edge, 0.55), false); g.add(base);
-  for (const x of [-0.07, 0.07]) { const leg = piece(c, new c.T.BoxGeometry(0.09, 0.32, 0.1), BASE.ink, false); leg.position.set(x, 0.2, 0); g.add(leg); }
+  g.add(slab(c, ring(c, 0.32, 48), 0.04, 0, mixHex(color, BASE.edge, 0.55), false));
+  for (const x of [-0.07, 0.07]) { const leg = piece(c, new c.T.BoxGeometry(0.09, 0.32, 0.1), tone, false); leg.position.set(x, 0.2, 0); g.add(leg); }
   const body = piece(c, new c.T.CylinderGeometry(0.15, 0.17, 0.36, 10), color); body.position.y = 0.54; g.add(body);
-  const pack = piece(c, new c.T.BoxGeometry(0.2, 0.24, 0.1), mixHex(color, BASE.ink, 0.35)); pack.position.set(0, 0.56, -0.16); g.add(pack);
+  for (const x of [-0.19, 0.19]) { const arm = piece(c, new c.T.BoxGeometry(0.06, 0.26, 0.07), color); arm.position.set(x, 0.55, 0); arm.rotation.z = x > 0 ? -0.2 : 0.2; g.add(arm); }
   const head = piece(c, new c.T.IcosahedronGeometry(0.13, 1), BASE.edge); head.position.y = 0.86; g.add(head);
+  // occhi a inchiostro: la figura guarda in avanti
+  const eye = new c.T.SphereGeometry(0.016, 6, 6); c.keep(eye);
+  for (const x of [-0.045, 0.045]) { const e = new c.T.Mesh(eye, c.mat(BASE.ink)); e.position.set(x, 0.88, 0.12); g.add(e); }
+
+  // cappello
+  if (av.hat === "berretto") {
+    const cap = piece(c, new c.T.SphereGeometry(0.14, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), tone); cap.position.y = 0.9; g.add(cap);
+    const visor = piece(c, new c.T.BoxGeometry(0.16, 0.02, 0.12), tone); visor.position.set(0, 0.905, 0.15); g.add(visor);
+  } else if (av.hat === "cappello") {
+    const brim = piece(c, new c.T.CylinderGeometry(0.26, 0.26, 0.025, 20), tone); brim.position.y = 0.95; g.add(brim);
+    const crown = piece(c, new c.T.CylinderGeometry(0.12, 0.14, 0.12, 16), tone); crown.position.y = 1.02; g.add(crown);
+  } else if (av.hat === "cuffia") {
+    const beanie = piece(c, new c.T.SphereGeometry(0.145, 12, 8, 0, Math.PI * 2, 0, Math.PI / 1.9), tone); beanie.position.y = 0.89; g.add(beanie);
+    const pom = piece(c, new c.T.IcosahedronGeometry(0.045, 0), BASE.edge); pom.position.y = 1.04; g.add(pom);
+  } else if (av.hat === "caschetto") {
+    const helm = piece(c, new c.T.SphereGeometry(0.155, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2.1), HUE.glow); helm.position.y = 0.89; g.add(helm);
+    const rim = piece(c, new c.T.CylinderGeometry(0.19, 0.19, 0.02, 18), HUE.glow); rim.position.y = 0.9; g.add(rim);
+  }
+
+  // oggetto
+  if (av.item === "zaino") {
+    const pack = piece(c, new c.T.BoxGeometry(0.22, 0.26, 0.11), tone); pack.position.set(0, 0.57, -0.17); g.add(pack);
+    const flap = piece(c, new c.T.BoxGeometry(0.22, 0.06, 0.12), mixHex(tone, BASE.edge, 0.3)); flap.position.set(0, 0.7, -0.17); g.add(flap);
+  } else if (av.item === "macchina") {
+    const cam = piece(c, new c.T.BoxGeometry(0.16, 0.1, 0.07), BASE.ink); cam.position.set(0, 0.6, 0.2); g.add(cam);
+    const lens = piece(c, new c.T.CylinderGeometry(0.035, 0.035, 0.06, 10), tone); lens.rotation.x = Math.PI / 2; lens.position.set(0, 0.6, 0.26); g.add(lens);
+  } else if (av.item === "mappa") {
+    const map = piece(c, new c.T.BoxGeometry(0.26, 0.18, 0.012), BASE.edge); map.position.set(0, 0.6, 0.2); map.rotation.x = -0.35; g.add(map);
+    const fold = piece(c, new c.T.BoxGeometry(0.008, 0.18, 0.014), tone, false); fold.position.set(0, 0.6, 0.205); fold.rotation.x = -0.35; g.add(fold);
+  } else if (av.item === "bastone") {
+    const stick = piece(c, new c.T.CylinderGeometry(0.018, 0.018, 0.85, 6), tone); stick.position.set(0.26, 0.43, 0.06); stick.rotation.z = -0.08; g.add(stick);
+  } else if (av.item === "binocolo") {
+    for (const x of [-0.045, 0.045]) { const b = piece(c, new c.T.CylinderGeometry(0.035, 0.035, 0.1, 10), tone); b.rotation.x = Math.PI / 2; b.position.set(x, 0.62, 0.18); g.add(b); }
+  }
+  return g;
+}
+
+/* ----------------------------------------------------- segni della mappa */
+/**
+ * Gettone di un luogo per la mappa: esagono di carta piatto, leggibile dall'alto, largo 2 unità.
+ * Stato: «da» faccia bianca e simbolo colorato; «ok» faccia colorata e simbolo bianco; «done» come «ok» con anello ocra.
+ */
+export function buildMarker(c: Ctx, id: string, state: "da" | "ok" | "done", accent: string = PLACE_COLOR[id as keyof typeof PLACE_COLOR] ?? BASE.graphite): T3.Group {
+  const g = new c.T.Group();
+  const lit = state !== "da";
+  g.add(slab(c, ring(c, 1.0), 0.06, 0, BASE.ink, false));
+  g.add(slab(c, ring(c, 0.97), 0.2, 0.06, accent));
+  g.add(slab(c, ring(c, 0.86), 0.04, 0.26, lit ? accent : BASE.edge, false));
+  const ic = printed(c, `luogo-${id}`, 1.25, lit ? BASE.edge : accent, 2.4);
+  ic.rotation.x = -Math.PI / 2;
+  const face = new c.T.Group(); face.add(ic); face.position.y = 0.305; g.add(face);
+  if (state === "done") {
+    const r = ring(c, 1.22, 48); r.holes.push(ring(c, 1.06, 48));
+    g.add(slab(c, r, 0.08, 0.02, HUE.glow));
+  }
+  return g;
+}
+
+/** Pedina di chi gioca: corpo nel colore della squadra, testa con il colore del personaggio. Larga circa 0,7 unità. */
+export function buildPawn(c: Ctx, color: string, code?: string | null): T3.Group {
+  const tone = TONES[decodeAvatar(code).tone];
+  const g = new c.T.Group();
+  g.add(slab(c, ring(c, 0.34, 32), 0.06, 0, BASE.ink, false));
+  g.add(slab(c, ring(c, 0.32, 32), 0.08, 0.06, color));
+  const body = piece(c, new c.T.ConeGeometry(0.22, 0.55, 18), color); body.position.y = 0.14 + 0.27; g.add(body);
+  const head = piece(c, new c.T.SphereGeometry(0.16, 16, 12), BASE.edge); head.position.y = 0.76; g.add(head);
+  const cap = piece(c, new c.T.SphereGeometry(0.165, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2.6), tone); cap.position.y = 0.77; g.add(cap);
   return g;
 }

@@ -1,4 +1,4 @@
--- Territorial Quest — aggiornamento: dati del territorio, luoghi importati, contributi sui punti esistenti.
+-- Territorial Quest — aggiornamento: dati del territorio, luoghi importati, contributi sui punti esistenti, personaggio.
 -- Per un database già installato. Supabase → SQL Editor → New query → incolla tutto → Run.
 -- Generato da scripts/build-setup.mjs: non modificarlo a mano.
 
@@ -340,8 +340,16 @@ create policy contributions_read on public.contributions for select to authentic
 notify pgrst, 'reload schema';
 
 
+-- ================================================================ 20261130000000_avatar.sql
+-- Territorial Quest — personaggio scelto da chi gioca (cappello, oggetto, colore), visibile ai compagni sulla mappa.
+alter table public.profiles add column if not exists avatar text;
+alter table public.profiles drop constraint if exists profiles_avatar_check;
+alter table public.profiles add constraint profiles_avatar_check check (avatar is null or avatar ~ '^[a-z]+\.[a-z]+\.[0-9]$');
+
+
 -- ================================================================ esito
-select case when count(*) = 5 then 'Aggiornamento completato: apri /stato sul sito'
-            else 'Aggiornamento incompleto: mancano ' || (5 - count(*)) || ' parti' end as esito
+select case when count(*) = 6 then 'Aggiornamento completato: apri /stato sul sito'
+            else 'Aggiornamento incompleto: mancano ' || (6 - count(*)) || ' parti' end as esito
 from (select table_name from information_schema.tables where table_schema = 'public' and table_name in ('organizers', 'settings', 'organizer_attempts', 'datasets')
-      union all select column_name from information_schema.columns where table_schema = 'public' and table_name = 'contributions' and column_name = 'row_index') x;
+      union all select column_name from information_schema.columns where table_schema = 'public' and table_name = 'contributions' and column_name = 'row_index'
+      union all select column_name from information_schema.columns where table_schema = 'public' and table_name = 'profiles' and column_name = 'avatar') x;

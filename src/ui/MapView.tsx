@@ -56,6 +56,8 @@ export interface MapPlayer {
   lng: number;
   lat: number;
   online: boolean;
+  /** Personaggio scelto (vedi domain/avatar). */
+  avatar?: string | null;
 }
 
 /** Funzioni che la mappa mette a disposizione di chi la ospita. */
@@ -493,7 +495,7 @@ export default function MapView(props: Props) {
           const meP = (q.players ?? []).find((u) => u.id === "me");
           return {
             places: (q.places ?? []).filter((pl) => pl.placed !== false).map((pl) => ({ id: pl.id, lng: pl.lng, lat: pl.lat, category: pl.category, reached: got.has(pl.id), done: done.has(pl.id) })),
-            people: (q.players ?? []).map((u) => ({ id: u.id, lng: u.lng, lat: u.lat, color: u.color, me: u.id === "me" })),
+            people: (q.players ?? []).map((u) => ({ id: u.id, lng: u.lng, lat: u.lat, color: u.color, me: u.id === "me", avatar: u.avatar })),
             reach: q.reach ?? 80, motion: !!q.explore?.motion && !!meP,
           };
         };

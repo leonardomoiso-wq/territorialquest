@@ -5,6 +5,8 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Details, emptyEntry, FormPicker, FormTag, type Entry } from "@/campo/Collect";
 import { Atlante } from "@/campo/Atlante";
+import { AvatarSheet } from "@/campo/AvatarSheet";
+import { InviteSheet } from "@/ui/Invite";
 import { Paper3DThumb } from "@/paper3d/Paper3D";
 import { Diario } from "@/campo/Diario";
 import { Celebration, Recap, type Cheer, type WalkSummary } from "@/campo/Moments";
@@ -23,7 +25,7 @@ import { routeLength, routeMinutes } from "@/studio/Luoghi";
 import { Spark } from "@/ui/charts";
 import { Community, ContributeSheet, contributionsFor, type Target } from "@/ui/Contribute";
 import { LayersPanel, PointSheet, useLayers, type PointRef } from "@/ui/Layers";
-import { addObservation, checkIn, uploadMedia, chooseTeam, heartbeat, mediaUrl, useCampaign, useSession, validateObservation } from "@/lib/data";
+import { addObservation, loadAvatars, saveAvatar, checkIn, uploadMedia, chooseTeam, heartbeat, mediaUrl, useCampaign, useSession, validateObservation } from "@/lib/data";
 import { locateOnce } from "@/lib/locate";
 import { addDraft, listDrafts, removeDraft, type Draft } from "@/lib/drafts";
 import { useAction, useNow } from "@/lib/hooks";
@@ -33,7 +35,7 @@ import { Icon, type IconName } from "@/ui/icons";
 import { Button, cx, Dot, Empty, Label, LinkButton, Meter, Notice, PlusIcon, Ring, Segmented, Sheet, Spinner, Tag } from "@/ui/kit";
 import { BASE as TONE, FORM_COLOR, HUE, INDICATOR, readable } from "@/domain/palette";
 
-type Panel = null | "form" | "new" | "validate" | "missions" | "team" | "detail" | "drafts" | "place" | "routes" | "survey" | "near" | "layers" | "view" | "diario" | "menu";
+type Panel = null | "form" | "new" | "validate" | "missions" | "team" | "detail" | "drafts" | "place" | "routes" | "survey" | "near" | "layers" | "view" | "diario" | "menu" | "avatar" | "invite";
 type LngLat = [number, number];
 
 const NEAR = 80; // metri: «sei sul posto»
@@ -67,6 +69,8 @@ export default function Campo() {
   const { busy, error: actionError, run, setError } = useAction();
 
   const [panel, setPanel] = useState<Panel>(null);
+  /** Personaggi dei membri (codici «cappello.oggetto.colore»). */
+  const [avatars, setAvatars] = useState<Record<string, string>>({});
   /** Nel pannello del Diario: le proprie raccolte oppure l'Atlante collettivo. */
   const [book, setBook] = useState<"diario" | "atlante">("diario");
   const [picking, setPicking] = useState(false);
@@ -163,6 +167,13 @@ export default function Campo() {
   }, [id, me?.id]);
 
   useEffect(() => { listDrafts(id).then(setDrafts); }, [id]);
+  const memberIds = (data?.members ?? []).map((m) => m.user_id).join(",");
+  useEffect(() => {
+    if (!memberIds) return;
+    let live = true;
+    loadAvatars(memberIds.split(","), user?.id).then((a) => { if (live) setAvatars(a); });
+    return () => { live = false; };
+  }, [memberIds, user?.id]);
 
   useEffect(() => {
     if (!toast) return;
@@ -244,6 +255,7 @@ export default function Campo() {
   /** Luoghi completati dal mio team: arrivo e rilievo confermato. */
   const completed = [...ind.places.values()].filter((x) => [...x.detailed].some((k) => k === me.team_id || k === `persona:${me.user_id}`) && reached.has(x.place.id)).map((x) => x.place.id);
   /** Compagni di team con un segnale recente, visibili durante l'uscita. */
+  const avatarOf = (userId: string) => avatars[userId] ?? null;
   const mates = walking && me.team_id ? data.members.filter((m) => m.team_id === me.team_id && m.user_id !== me.user_id && m.last_lng != null && m.last_lat != null && isOnline(m.last_seen_at, now)) : [];
   const placeDistance = (p: Place) => (position ? metersBetween(position, [p.lng, p.lat]) : null);
   const followRoute = (rid: string | null) => {
@@ -318,6 +330,8 @@ export default function Campo() {
     { id: "squadra", label: "Squadra e missioni", icon: "team", color: myTeam?.color ?? HUE.glow, go: () => setPanel("missions") },
     ...(walking ? [{ id: "vista", label: "Vista", icon: "view" as IconName, color: HUE.teal, go: () => setPanel("view") }] : []),
     ...(layerState.all.length ? [{ id: "strati", label: "Strati di dati", icon: "layers" as IconName, color: HUE.rust, go: () => setPanel("layers") }] : []),
+    { id: "personaggio", label: "Personaggio", icon: "walk", color: myTeam?.color ?? HUE.leaf, go: () => setPanel("avatar") },
+    ...(myTeam ? [{ id: "invita", label: "Invita in squadra", icon: "team" as IconName, color: HUE.river, go: () => setPanel("invite") }] : []),
     { id: "come", label: "Come si gioca", icon: "help", color: TONE.mute, go: () => { setPanel(null); setStory(true); } },
     ...(walking ? [{ id: "rientra", label: "Rientra", icon: "flag" as IconName, color: TONE.ink, go: () => { setPanel(null); end(); } }] : []),
   ];
@@ -421,8 +435,8 @@ export default function Campo() {
         pin={(picking || panel === "new") && !tracing ? pin : null}
         draft={(picking || panel === "new") && tracing ? path : undefined} draftLine
         players={[
-          ...mates.map((m) => ({ id: m.id, name: m.profile?.display_name ?? "", color: myTeam?.color ?? HUE.leaf, lng: m.last_lng!, lat: m.last_lat!, online: true })),
-          ...(position ? [{ id: "me", name: "Tu", color: myTeam?.color ?? TONE.ink, lng: position[0], lat: position[1], online: true }] : []),
+          ...mates.map((m) => ({ id: m.id, name: m.profile?.display_name ?? "", color: myTeam?.color ?? HUE.leaf, lng: m.last_lng!, lat: m.last_lat!, online: true, avatar: avatarOf(m.user_id) })),
+          ...(position ? [{ id: "me", name: "Tu", color: myTeam?.color ?? TONE.ink, lng: position[0], lat: position[1], online: true, avatar: avatarOf(me.user_id) }] : []),
         ]}
         reach={position && canCollect ? NEAR : null} completed={completed}
         explore={exploring ? { heading: compassOn ? compass.heading : 0, rich, motion, sky: rich ? skyAt(now) : undefined, accent: myTeam?.color } : null}
@@ -931,6 +945,15 @@ export default function Campo() {
       </Sheet>
 
       {/* --------------------------------------------------------- team */}
+      <AvatarSheet open={openPanel === "avatar"} onClose={() => setPanel("menu")} color={myTeam?.color ?? HUE.leaf}
+        value={avatarOf(me.user_id)} onSave={async (code) => {
+          const ok = await saveAvatar(me.user_id, code);
+          setAvatars((a) => ({ ...a, [me.user_id]: code }));
+          setToast(ok ? "Personaggio salvato: i compagni lo vedono sulla mappa." : "Personaggio salvato su questo telefono. Per mostrarlo ai compagni la regia deve aggiornare il database.");
+          setPanel(null);
+        }} />
+      <InviteSheet open={openPanel === "invite"} onClose={() => setPanel(null)} code={c.join_code} campaign={c.name} team={myTeam ?? null} />
+
       <Sheet open={openPanel === "team"} onClose={() => setPanel(needsTeam ? "team" : null)} kicker={needsTeam ? "Prima di partire" : "Il tuo posto nella campagna"} title="Con chi esplori?">
         {data.teams.length === 0 ? <p className="soft text-sm">La regia non ha ancora creato le squadre.</p> : (
           <div className="space-y-2">
@@ -944,6 +967,7 @@ export default function Campo() {
             ))}
           </div>
         )}
+        {myTeam && <Button variant="outline" className="mt-3 w-full" onClick={() => setPanel("invite")}>Invita qualcuno nella squadra {myTeam.name}</Button>}
         <Label className="mt-6 mb-2 block">Il tuo ruolo sul campo</Label>
         <div className="grid grid-cols-2 gap-2">
           {FIELD_ROLES.map((r) => {

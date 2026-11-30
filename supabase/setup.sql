@@ -1040,6 +1040,13 @@ create policy contributions_read on public.contributions for select to authentic
 notify pgrst, 'reload schema';
 
 
+-- ================================================================ 20261130000000_avatar.sql
+-- Territorial Quest — personaggio scelto da chi gioca (cappello, oggetto, colore), visibile ai compagni sulla mappa.
+alter table public.profiles add column if not exists avatar text;
+alter table public.profiles drop constraint if exists profiles_avatar_check;
+alter table public.profiles add constraint profiles_avatar_check check (avatar is null or avatar ~ '^[a-z]+\.[a-z]+\.[0-9]$');
+
+
 -- ================================================================ esito
 -- L'ultima riga mostrata dall'SQL Editor dice se l'installazione è completa.
 select

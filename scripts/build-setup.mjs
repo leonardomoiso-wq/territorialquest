@@ -27,15 +27,16 @@ writeFileSync("supabase/setup.sql", [
 const update = readdirSync(dir).filter((f) => f.endsWith(".sql") && f >= UPDATE_FROM).sort()
   .map((f) => `\n-- ================================================================ ${f}\n${readFileSync(`${dir}/${f}`, "utf8")}`);
 writeFileSync("supabase/update.sql", [
-  "-- Territorial Quest — aggiornamento: dati del territorio, luoghi importati, contributi sui punti esistenti.",
+  "-- Territorial Quest — aggiornamento: dati del territorio, luoghi importati, contributi sui punti esistenti, personaggio.",
   "-- Per un database già installato. Supabase → SQL Editor → New query → incolla tutto → Run.",
   "-- Generato da scripts/build-setup.mjs: non modificarlo a mano.",
   ...update,
   "",
   "-- ================================================================ esito",
-  "select case when count(*) = 5 then 'Aggiornamento completato: apri /stato sul sito'",
-  "            else 'Aggiornamento incompleto: mancano ' || (5 - count(*)) || ' parti' end as esito",
+  "select case when count(*) = 6 then 'Aggiornamento completato: apri /stato sul sito'",
+  "            else 'Aggiornamento incompleto: mancano ' || (6 - count(*)) || ' parti' end as esito",
   "from (select table_name from information_schema.tables where table_schema = 'public' and table_name in ('organizers', 'settings', 'organizer_attempts', 'datasets')",
-  "      union all select column_name from information_schema.columns where table_schema = 'public' and table_name = 'contributions' and column_name = 'row_index') x;",
+  "      union all select column_name from information_schema.columns where table_schema = 'public' and table_name = 'contributions' and column_name = 'row_index'",
+  "      union all select column_name from information_schema.columns where table_schema = 'public' and table_name = 'profiles' and column_name = 'avatar') x;",
   "",
 ].join("\n"));

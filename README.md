@@ -60,10 +60,13 @@ Durante l'uscita la mappa si inclina e segue chi cammina:
   `Paper3D` li mostra vivi (cadono al loro posto, i pezzi crescono, si girano col dito); `Island` è l'isola delle sette
   tessere che si accende con un valore 0–1: scorrimento della pagina iniziale, campi dell'accesso, codice d'ingresso,
   schermate del racconto. Si fermano fuori schermo e con «riduci movimento».
-- **Mappa 3D** (vista esplora con grafica ricca): paline dei luoghi e figure di carta disegnate dentro la mappa
-  (`src/paper3d/mapLayer.ts`, livello personalizzato di MapLibre). Restano della stessa grandezza a ogni zoom; le paline
-  ondeggiano, girano quando sei nel raggio d'arrivo, e sopra i luoghi completati gira un gettone. Con grafica essenziale,
-  o se il telefono fatica, tornano i cartelli disegnati.
+- **Mappa 3D** (vista esplora con grafica ricca, `src/paper3d/mapLayer.ts`): luoghi come gettoni esagonali piatti, leggibili
+  dall'alto (faccia bianca da raggiungere, colorata se raggiunto, anello ocra se completato), persone come pedine nel colore
+  della squadra. Piccoli e di grandezza costante; solo i luoghi nel raggio d'arrivo si sollevano e girano.
+- **Personaggio** (Zaino → Personaggio): cappello, oggetto e colore, con anteprima 3D. Salvato nel profilo (`profiles.avatar`,
+  aggiornamento `supabase/update.sql`); senza aggiornamento resta sul telefono.
+- **Invitare in squadra**: Regia → Squadre → «Invita», oppure Zaino → «Invita in squadra». Codice QR e link
+  `/entra?codice=…&squadra=…`: chi lo apre entra nella campagna e direttamente in quella squadra.
 - **Riepilogo a taccuino**: pagina a righe con la mini mappa delle celle attraversate (non il tracciato GPS),
   i luoghi raggiunti, i rilievi raccolti e i punti in arrivo per il gruppo.
 - **Vista**: Esplora o Piatta; grafica Automatica, Ricca (edifici in rilievo, cielo dell'ora del giorno) o Essenziale.

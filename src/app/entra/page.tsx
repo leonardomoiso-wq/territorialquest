@@ -3,14 +3,17 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
-import { joinCampaign } from "@/lib/data";
+import { chooseTeam, joinCampaign } from "@/lib/data";
 import { useAction } from "@/lib/hooks";
 import Island from "@/paper3d/Island";
 import { Button, Label, Logo, Notice } from "@/ui/kit";
 
 function Join() {
   const router = useRouter();
-  const [code, setCode] = useState((useSearchParams().get("codice") ?? "").toUpperCase());
+  const params = useSearchParams();
+  const [code, setCode] = useState((params.get("codice") ?? "").toUpperCase());
+  /** Invito di una squadra: dopo l'ingresso si entra direttamente in quella squadra. */
+  const team = params.get("squadra");
   const { busy, error, run } = useAction();
   // l'isola si accende un pezzo per ogni carattere del codice; all'ingresso si accende tutta
   const progress = () => (busy ? 1 : Math.min(0.86, code.length / 7));
@@ -19,6 +22,7 @@ function Join() {
     e.preventDefault();
     run(async () => {
       const id = await joinCampaign(code);
+      if (team) { try { await chooseTeam(id, team, null); } catch { /* squadra non più disponibile: la sceglierà in Campo */ } }
       router.push(`/campo/${id}`);
     });
   };
@@ -35,7 +39,7 @@ function Join() {
           aria-label="Codice campagna" placeholder="······" autoFocus autoCapitalize="characters" autoComplete="off" spellCheck={false}
           className="num mt-8 h-20 w-full rounded-panel border-2 hairline bg-card text-center text-[40px] tracking-[0.3em] uppercase outline-none transition placeholder:text-ink/20 focus:border-ink"
         />
-        <p className="soft mt-3 text-sm">Te lo dà chi organizza la campagna. A ogni lettera si accende un pezzo di mappa.</p>
+        <p className="soft mt-3 text-sm">{team ? "Sei stato invitato in una squadra: entri direttamente con i tuoi compagni." : "Te lo dà chi organizza la campagna. A ogni lettera si accende un pezzo di mappa."}</p>
         {error && <div className="mt-5 text-left"><Notice tone="error">{error}</Notice></div>}
         <Button type="submit" size="lg" variant="glow" className="mt-8 w-full" disabled={busy || code.length < 4}>
           {busy ? "Entro…" : "Entra nella campagna"}
