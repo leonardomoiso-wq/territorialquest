@@ -54,6 +54,9 @@ Durante l'uscita la mappa si inclina e segue chi cammina:
 - **Atlante del gruppo** (nel pannello del Diario): forme raccolte, tipi di luogo raggiunti e ambienti attraversati
   da tutti i team insieme; le caselle vuote mostrano un invito. Illustrazioni da `public/assets/atlante/`, ricolorate
   con il colore della forma, del tipo o dell'ambiente; dove l'immagine manca c'è l'icona.
+- **Tessere 3D** (`src/ui/PaperTile3D.tsx`, three.js): toccando una casella dell'Atlante si apre la sua scheda;
+  per gli ambienti con modello 3D (per ora «urbano») la tessera è in carta ritagliata con spessore, cade al suo posto,
+  gli edifici crescono e si gira col dito. Colori dalla palette; si ferma fuori schermo e con «riduci movimento».
 - **Riepilogo a taccuino**: pagina a righe con la mini mappa delle celle attraversate (non il tracciato GPS),
   i luoghi raggiunti, i rilievi raccolti e i punti in arrivo per il gruppo.
 - **Vista**: Esplora o Piatta; grafica Automatica, Ricca (edifici in rilievo, cielo dell'ora del giorno) o Essenziale.
