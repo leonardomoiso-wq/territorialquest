@@ -52,7 +52,7 @@ async function pump() {
     const { scene, ground } = stage(L.T);
     const obj = buildSubject(ctx, job.s, job.accent);
     scene.add(obj);
-    frame(L.T, shot.camera, obj, job.s.kind === "luogo" ? 1.02 : 1.08);
+    frame(L.T, shot.camera, obj, job.s.kind === "luogo" ? 0.86 : 0.9);
     shot.renderer.render(scene, shot.camera);
     const url = shot.renderer.domElement.toDataURL("image/png");
     ground.geometry.dispose(); (ground.material as T3.Material).dispose(); dispose();

@@ -231,7 +231,7 @@ export function Segmented<T extends string>({
 export function Dock({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <div className={cx("pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[max(1rem,env(safe-area-inset-bottom))]", className)}>
-      <div className="glass pointer-events-auto flex animate-rise items-center gap-2 rounded-full p-1.5">{children}</div>
+      <div className="glass pointer-events-auto flex animate-rise items-center gap-1 rounded-full p-1">{children}</div>
     </div>
   );
 }

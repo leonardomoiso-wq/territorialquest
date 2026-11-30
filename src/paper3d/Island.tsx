@@ -94,7 +94,7 @@ export default function Island({ progress, className, turn = 0.9 }: { progress: 
         raf = 0;
         const t = (now - t0) / 1000, p = Math.min(1, Math.max(0, get.current()));
         // camera: gira con l'avanzamento, respira piano, segue un poco il puntatore
-        const fit = radius / Math.sin((camera.fov * Math.PI) / 360) * (camera.aspect < 1 ? 0.78 / Math.max(0.5, camera.aspect) : 0.62);
+        const fit = radius / Math.sin((camera.fov * Math.PI) / 360) * (camera.aspect < 1 ? 0.8 / Math.max(0.5, camera.aspect) : 0.92);
         const yaw = 0.55 + p * turn + (reduce ? 0 : Math.sin(t * 0.25) * 0.06 + px * 0.06);
         const pitch = 0.78 - p * 0.18;
         camera.position.set(center.x + fit * Math.cos(pitch) * Math.sin(yaw), center.y + fit * Math.sin(pitch), center.z + fit * Math.cos(pitch) * Math.cos(yaw));
