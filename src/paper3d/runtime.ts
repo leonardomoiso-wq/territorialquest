@@ -5,7 +5,7 @@ import type * as T3 from "three";
 import { buildSubject, frame, mutedHex, stage, subjectKey, type Ctx, type Subject } from "@/paper3d/build";
 import { BASE } from "@/domain/palette";
 
-type Lib = { T: typeof T3; SVG: Ctx["SVG"] };
+export type Lib = { T: typeof T3; SVG: Ctx["SVG"] };
 let lib: Promise<Lib> | null = null;
 /** three.js si scarica solo la prima volta che serve un oggetto 3D. */
 export function loadLib(): Promise<Lib> {

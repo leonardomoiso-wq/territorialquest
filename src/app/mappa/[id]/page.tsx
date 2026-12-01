@@ -20,7 +20,7 @@ import { PUBLIC_LAYER } from "@/domain/palette";
 import { categoryColors, pointsOf } from "@/domain/datasets";
 import { cone, GAZE, inView } from "@/domain/gaze";
 import type { LngLat } from "@/domain/walk";
-import { useAutoQuality, useHeading, useWakeLock } from "@/campo/explore";
+import { useAutoQuality, useHeading, useViewPrefs, useWakeLock } from "@/campo/explore";
 import { Icon } from "@/ui/icons";
 import { readable } from "@/domain/palette";
 
@@ -57,7 +57,10 @@ export default function Mappa() {
   const [compassOn, setCompassOn] = useState(false);
   const [geoMsg, setGeoMsg] = useState<string | null>(null);
   const compass = useHeading(walk && compassOn);
-  const slow = useAutoQuality(walk);
+  const prefs = useViewPrefs();
+  const lag = useAutoQuality(walk && prefs.quality === "auto");
+  // grafica essenziale o telefono lento: niente oggetti 3D, restano i segni disegnati
+  const slow = prefs.quality === "essenziale" || (prefs.quality === "auto" && lag);
   useWakeLock(walk);
   useEffect(() => {
     if (!walk || !navigator.geolocation) return;
@@ -110,32 +113,38 @@ export default function Mappa() {
   // lo sguardo: la bussola del telefono, oppure la direzione in cui è girata la mappa
   const heading = compassOn && compass.heading != null ? compass.heading : bearing;
   const gaze = walk && pos ? { from: pos, heading, ...GAZE } : null;
-  type Seen = { key: string; label: string; sub: string; color: string; at: LngLat; open: () => void };
+  type Seen = { key: string; label: string; sub: string; color: string; at: LngLat; open: () => void; kind: "luogo" | "forma" | "punto"; id: string };
   const candidates: Seen[] = !gaze ? [] : [
-    ...(on.has("luoghi") ? map.places.filter((p) => p.placed !== false) : []).map((p) => ({ key: "p" + p.id, label: p.name, sub: categoryOf(p.category).label, color: categoryOf(p.category).color, at: [p.lng, p.lat] as LngLat, open: () => setItem({ kind: "place", p }) })),
-    ...obs.map((o) => ({ key: "o" + o.id, label: o.title, sub: formOf(o.form).label, color: formOf(o.form).color, at: [o.lng, o.lat] as LngLat, open: () => setItem({ kind: "obs", o }) })),
-    ...contribs.map((x) => ({ key: "c" + x.id, label: x.title, sub: "Contributo", color: PUBLIC_LAYER.contributi, at: [x.lng, x.lat] as LngLat, open: () => setItem({ kind: "contrib", c: x }) })),
+    ...(on.has("luoghi") ? map.places.filter((p) => p.placed !== false) : []).map((p) => ({ key: "p" + p.id, label: p.name, sub: categoryOf(p.category).label, color: categoryOf(p.category).color, at: [p.lng, p.lat] as LngLat, open: () => setItem({ kind: "place", p }), kind: "luogo" as const, id: p.category })),
+    ...obs.map((o) => ({ key: "o" + o.id, label: o.title, sub: formOf(o.form).label, color: formOf(o.form).color, at: [o.lng, o.lat] as LngLat, open: () => setItem({ kind: "obs", o }), kind: "forma" as const, id: formOf(o.form).id })),
+    ...contribs.map((x) => ({ key: "c" + x.id, label: x.title, sub: "Contributo", color: PUBLIC_LAYER.contributi, at: [x.lng, x.lat] as LngLat, open: () => setItem({ kind: "contrib", c: x }), kind: "forma" as const, id: formOf(x.form).id })),
     ...(on.has("dati") ? layerState.layers.filter((d) => d.kind === "punti") : []).flatMap((d) => {
       const colors = categoryColors(d);
-      return pointsOf(d).map((x) => ({ key: `d${d.id}-${x.index}`, label: x.label, sub: x.category || d.name, color: colors.get(x.category) ?? d.color, at: [x.lng, x.lat] as LngLat, open: () => setPoint({ datasetId: d.id, index: x.index }) }));
+      return pointsOf(d).map((x) => ({ key: `d${d.id}-${x.index}`, label: x.label, sub: x.category || d.name, color: colors.get(x.category) ?? d.color, at: [x.lng, x.lat] as LngLat, open: () => setPoint({ datasetId: d.id, index: x.index }), kind: "punto" as const, id: "" }));
     }),
   ];
-  const ahead = gaze ? inView(gaze, candidates, (x) => x.at).slice(0, 12) : [];
+  const seenAll = gaze ? inView(gaze, candidates, (x) => x.at) : [];
+  const ahead = seenAll.slice(0, 12);
+  // in 3D: tutto diventa oggetto di carta; ciò che è nello sguardo si alza
+  const solid = walk && !slow;
+  const litKeys = new Set(seenAll.map((x) => x.t.key));
+  const things = solid ? candidates.map((x) => ({ key: x.key, lng: x.at[0], lat: x.at[1], kind: x.kind, id: x.id, color: x.color, lit: litKeys.has(x.key) })) : null;
 
   return (
     <main className="fixed inset-0 overflow-hidden bg-paper-2">
       <MapView
-        className="absolute inset-0" center={[c.center_lng, c.center_lat]} zoom={c.zoom} areas={map.areas} observations={obs} fit mode={walk ? "2d" : mode}
-        explore={walk ? { heading: compassOn ? compass.heading : null, rich: !slow, motion: true } : null}
+        className="absolute inset-0" center={[c.center_lng, c.center_lat]} zoom={c.zoom} areas={map.areas} observations={solid ? [] : obs} fit mode={walk ? "2d" : mode}
+        explore={walk ? { heading: compassOn ? compass.heading : null, rich: !slow, motion: true, pitch: 68, zoom: 17.4 } : null}
+        things3d={things}
         focus={walk && follow ? pos : null} onDrag={() => setFollow(false)} onMove={(_c, _z, b) => setBearing(((b % 360) + 360) % 360)}
         cone={gaze ? cone(gaze) : null}
         players={walk && pos ? [{ id: "me", name: "Tu", color: PUBLIC_LAYER.luoghi, lng: pos[0], lat: pos[1], online: true }] : undefined}
         {...backdrop(c)} controls creditsLift="5.25rem"
-        places={on.has("luoghi") ? map.places : []} routes={on.has("luoghi") ? map.routes : []} contributions={contribs}
+        places={on.has("luoghi") ? map.places : []} routes={on.has("luoghi") ? map.routes : []} contributions={solid ? [] : contribs}
         onObservationClick={(oid) => { const o = map.observations.find((x) => x.id === oid); if (o) setItem({ kind: "obs", o }); }}
         onContributionClick={(cid) => { const x = map.contributions.find((y) => y.id === cid); if (x) setItem({ kind: "contrib", c: x }); }}
         onPlaceClick={(pid) => { const p = place(pid); if (p) setItem({ kind: "place", p }); }}
-        layers={on.has("dati") ? layerState.layers : []}
+        layers={on.has("dati") && !solid ? layerState.layers : []}
         onLayerPointClick={(x) => setPoint({ datasetId: x.datasetId, index: x.index })}
         onAreaClick={(aid) => { const a = map.areas.find((x) => x.id === aid); if (a) setItem({ kind: "area", name: a.name }); }}
       />

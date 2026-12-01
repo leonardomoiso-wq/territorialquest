@@ -117,6 +117,9 @@ la mappa si inclina, segue la posizione e ruota con la bussola del telefono; un 
 (70°, 300 m). In basso **Davanti a te** elenca, dal più vicino, luoghi, rilievi confermati, contributi e punti dei dati
 che stanno nel ventaglio, con una freccia per dire se sono a destra o a sinistra; cambia mentre ci si gira o si avanza.
 Senza bussola lo sguardo segue la rotazione della mappa. **Aggiungi qui** apre il contributo con il punto già messo dove si è.
+Con grafica ricca tutto diventa oggetto di carta 3D (gettoni dei luoghi, gettoni delle forme per rilievi e contributi,
+spilli colorati per i punti dei dati): fuori dallo sguardo stanno appoggiati e piccoli, nello sguardo si alzano in piedi,
+crescono e girano piano. La camera è bassa (inclinazione 68°) per vedere il paesaggio in prospettiva.
 
 ## Luoghi, percorsi e indagini sul sito
 

@@ -12,7 +12,7 @@ import { boundsOf, cellOf, cellRing, cellsOf, gridResolution, toRes } from "@/do
 import { categoryColors, layersBounds, pointsOf, type Dataset } from "@/domain/datasets";
 import { BASE, FORM_COLOR, HUE, MAP, ROLE } from "@/domain/palette";
 import { ASSETS } from "@/domain/assets.generated";
-import { paperLayer, type Map3DState } from "@/paper3d/mapLayer";
+import { paperLayer, type Map3DState, type MapThing } from "@/paper3d/mapLayer";
 import { categoryOf, PLACE_CATEGORIES, type Area, type Basemap, type Observation, type Overlay, type Place, type Route } from "@/domain/types";
 
 setWorkerUrl("/maplibre-gl-worker.mjs");
@@ -145,7 +145,9 @@ interface Props {
    * sagome di carta, nebbia di carta sulle zone mai attraversate. rich aggiunge edifici e cielo;
    * motion abilita le brevi animazioni (celle che si accendono).
    */
-  explore?: { heading: number | null; rich: boolean; motion: boolean; sky?: { sky: string; horizon: string; fog: string }; accent?: string } | null;
+  explore?: { heading: number | null; rich: boolean; motion: boolean; sky?: { sky: string; horizon: string; fog: string }; accent?: string; pitch?: number; zoom?: number } | null;
+  /** Oggetti 3D da mostrare al posto dei luoghi (mappa pubblica in cammino): si alzano quando sono nello sguardo. */
+  things3d?: MapThing[] | null;
   className?: string;
 }
 
@@ -499,7 +501,7 @@ export default function MapView(props: Props) {
           return {
             places: (q.places ?? []).filter((pl) => pl.placed !== false).map((pl) => ({ id: pl.id, lng: pl.lng, lat: pl.lat, category: pl.category, reached: got.has(pl.id), done: done.has(pl.id) })),
             people: (q.players ?? []).map((u) => ({ id: u.id, lng: u.lng, lat: u.lat, color: u.color, me: u.id === "me", avatar: u.avatar })),
-            reach: q.reach ?? 80, motion: !!q.explore?.motion && !!meP,
+            reach: q.reach ?? 80, motion: !!q.explore?.motion && !!meP, things: q.things3d ?? undefined,
           };
         };
         paperLayer(state).then((layer) => {
@@ -531,7 +533,7 @@ export default function MapView(props: Props) {
           m.setSky({ "sky-color": ex.sky.sky, "horizon-color": ex.sky.horizon, "fog-color": ex.sky.fog, "sky-horizon-blend": 0.6, "horizon-fog-blend": 0.7, "fog-ground-blend": 0.35, "atmosphere-blend": 0 });
         } catch { /* cielo non disponibile */ }
       }
-      if (on && !was.startsWith("on")) m.easeTo({ pitch: 58, zoom: Math.max(m.getZoom(), 16.8), duration: was === "" || !ex?.motion ? 0 : 900 });
+      if (on && !was.startsWith("on")) m.easeTo({ pitch: ex?.pitch ?? 58, zoom: Math.max(m.getZoom(), 16.8), duration: was === "" || !ex?.motion ? 0 : 900 });
       else if (!on && was.startsWith("on")) m.easeTo({ pitch: 0, bearing: 0, duration: 700 });
     }
 
@@ -541,7 +543,7 @@ export default function MapView(props: Props) {
       applied.current.focus = focus;
       if (p.focus) {
         fitted.current = true;
-        if (ex) m.easeTo({ center: p.focus, zoom: Math.min(19, Math.max(m.getZoom(), 16.8)), pitch: Math.max(m.getPitch(), 45), ...(heading != null ? { bearing: heading } : {}), duration: ex.motion ? 650 : 0 });
+        if (ex) m.easeTo({ center: p.focus, zoom: Math.min(19, Math.max(m.getZoom(), ex.zoom ?? 16.8)), pitch: Math.max(m.getPitch(), ex.pitch ?? 45), ...(heading != null ? { bearing: heading } : {}), duration: ex.motion ? 650 : 0 });
         else m.easeTo({ center: p.focus, zoom: Math.max(m.getZoom(), 16.4), duration: 900 });
       }
     }
