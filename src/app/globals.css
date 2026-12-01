@@ -88,6 +88,11 @@
     0% { opacity: 0.9; transform: scale(0.2); }
     100% { opacity: 0; transform: scale(2.4); }
   }
+  /* passeggiata: il cerchio respira lento */
+  @keyframes breathe {
+    0%, 100% { transform: scale(0.7); opacity: 0.6; }
+    50% { transform: scale(1.25); opacity: 1; }
+  }
   /* timbro: arriva dall'alto, si calca, resta un attimo, sbiadisce */
   @keyframes stamp {
     0% { opacity: 0; transform: scale(1.9) rotate(-18deg); }

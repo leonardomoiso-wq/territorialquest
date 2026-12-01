@@ -110,6 +110,20 @@ Le immagini generate vanno in `asset-sorgenti/`; `npm run assets` toglie lo sfon
 le salva in WebP in `public/assets/` e aggiorna l'elenco `src/domain/assets.generated.ts`.
 Nell'interfaccia si mostrano con `<Tinted name="toppe/fiume" accent={colore} />`, che le ricolora con inchiostro, accento e carta.
 
+## Passeggiata
+
+Un modo di camminare senza gioco: schermo scuro e quieto con un cerchio che respira, niente punti né numeri.
+Vicino a luoghi e racconti una vibrazione e, se si vuole, una voce calma dicono una frase sola (al massimo ogni 75 secondi).
+Quando ci si ferma per un minuto, oppure con «Fermati qui», arriva una **sosta**: un respiro e una domanda generica
+(`src/domain/quiet.ts`: suoni, luce, odori, che cosa resta uguale, quanto ci si sente a proprio agio…), con risposta a parola
+o su una scala da 1 a 5. Alla fine una **cartolina** con il cammino disegnato, le risposte e ciò che si è incontrato;
+il percorso resta solo sul telefono.
+
+- **Tipo di campagna** (Regia → Tempi): «Gioco» oppure «Passeggiata». In una campagna di passeggiata il gesto principale
+  di Campo è «Passeggia» e il punteggio non compare. Serve `supabase/update.sql` (colonna `campaigns.style`).
+- **Nelle campagne di gioco** la Passeggiata è nello Zaino; le risposte alle soste diventano rilievi di sensazione.
+- **Nella mappa pubblica** è un pulsante della modalità Cammina; le risposte restano sulla cartolina.
+
 ## Mappa pubblica: Cammina
 
 Nella mappa pubblica il pulsante **Cammina** trasforma la mappa in una guida a piedi, per chiunque:

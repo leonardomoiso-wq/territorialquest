@@ -1,4 +1,4 @@
--- Territorial Quest — aggiornamento: dati del territorio, luoghi importati, contributi sui punti esistenti, personaggio.
+-- Territorial Quest — aggiornamento: dati del territorio, luoghi importati, contributi sui punti esistenti, personaggio, passeggiata.
 -- Per un database già installato. Supabase → SQL Editor → New query → incolla tutto → Run.
 -- Generato da scripts/build-setup.mjs: non modificarlo a mano.
 
@@ -347,9 +347,18 @@ alter table public.profiles drop constraint if exists profiles_avatar_check;
 alter table public.profiles add constraint profiles_avatar_check check (avatar is null or avatar ~ '^[a-z]+\.[a-z]+\.[0-9]$');
 
 
+-- ================================================================ 20261201000000_walk_style.sql
+-- Territorial Quest — tipo di campagna: «gioco» (punti, squadre, conferme) oppure «passeggiata»
+-- (camminare con calma, soste con domande, nessun punteggio). Nelle campagne di gioco la passeggiata resta disponibile dallo Zaino.
+alter table public.campaigns add column if not exists style text not null default 'gioco';
+alter table public.campaigns drop constraint if exists campaigns_style_check;
+alter table public.campaigns add constraint campaigns_style_check check (style in ('gioco', 'passeggiata'));
+
+
 -- ================================================================ esito
-select case when count(*) = 6 then 'Aggiornamento completato: apri /stato sul sito'
-            else 'Aggiornamento incompleto: mancano ' || (6 - count(*)) || ' parti' end as esito
+select case when count(*) = 7 then 'Aggiornamento completato: apri /stato sul sito'
+            else 'Aggiornamento incompleto: mancano ' || (7 - count(*)) || ' parti' end as esito
 from (select table_name from information_schema.tables where table_schema = 'public' and table_name in ('organizers', 'settings', 'organizer_attempts', 'datasets')
       union all select column_name from information_schema.columns where table_schema = 'public' and table_name = 'contributions' and column_name = 'row_index'
-      union all select column_name from information_schema.columns where table_schema = 'public' and table_name = 'profiles' and column_name = 'avatar') x;
+      union all select column_name from information_schema.columns where table_schema = 'public' and table_name = 'profiles' and column_name = 'avatar'
+      union all select column_name from information_schema.columns where table_schema = 'public' and table_name = 'campaigns' and column_name = 'style') x;

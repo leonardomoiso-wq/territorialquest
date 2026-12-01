@@ -1047,6 +1047,14 @@ alter table public.profiles drop constraint if exists profiles_avatar_check;
 alter table public.profiles add constraint profiles_avatar_check check (avatar is null or avatar ~ '^[a-z]+\.[a-z]+\.[0-9]$');
 
 
+-- ================================================================ 20261201000000_walk_style.sql
+-- Territorial Quest — tipo di campagna: «gioco» (punti, squadre, conferme) oppure «passeggiata»
+-- (camminare con calma, soste con domande, nessun punteggio). Nelle campagne di gioco la passeggiata resta disponibile dallo Zaino.
+alter table public.campaigns add column if not exists style text not null default 'gioco';
+alter table public.campaigns drop constraint if exists campaigns_style_check;
+alter table public.campaigns add constraint campaigns_style_check check (style in ('gioco', 'passeggiata'));
+
+
 -- ================================================================ esito
 -- L'ultima riga mostrata dall'SQL Editor dice se l'installazione è completa.
 select

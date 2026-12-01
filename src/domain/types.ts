@@ -39,6 +39,8 @@ export interface Campaign {
   contributions_open?: boolean;
   /** Testo di presentazione della mappa pubblica. */
   public_intro?: string;
+  /** Tipo di campagna: gioco (punti e squadre) oppure passeggiata (camminare e contemplare). */
+  style?: "gioco" | "passeggiata";
   created_at: string;
 }
 

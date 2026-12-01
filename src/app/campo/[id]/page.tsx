@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Details, emptyEntry, FormPicker, FormTag, type Entry } from "@/campo/Collect";
 import { Atlante } from "@/campo/Atlante";
+import Passeggiata from "@/campo/Passeggiata";
 import { AvatarSheet } from "@/campo/AvatarSheet";
 import { InviteSheet } from "@/ui/Invite";
 import { InstallSheet, useInstall } from "@/ui/Install";
@@ -70,6 +71,8 @@ export default function Campo() {
   const { busy, error: actionError, run, setError } = useAction();
 
   const [panel, setPanel] = useState<Panel>(null);
+  /** Passeggiata: schermo quieto, soste con una domanda, cartolina finale. */
+  const [quiet, setQuiet] = useState(false);
   /** Centro attuale della mappa (per il mirino) e stato di trascinamento (il mirino si solleva). */
   const mapCenter = useRef<LngLat | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -340,11 +343,19 @@ export default function Campo() {
     { id: "squadra", label: "Squadra e missioni", icon: "team", color: myTeam?.color ?? HUE.glow, go: () => setPanel("missions") },
     ...(walking ? [{ id: "vista", label: "Vista", icon: "view" as IconName, color: HUE.teal, go: () => setPanel("view") }] : []),
     ...(layerState.all.length ? [{ id: "strati", label: "Strati di dati", icon: "layers" as IconName, color: HUE.rust, go: () => setPanel("layers") }] : []),
+    { id: "passeggiata", label: "Passeggiata", icon: "sole", color: HUE.teal, go: () => { setPanel(null); beginQuiet(); } },
     { id: "personaggio", label: "Personaggio", icon: "walk", color: myTeam?.color ?? HUE.leaf, go: () => setPanel("avatar") },
     { id: "invita", label: myTeam ? "Invita in squadra" : "Invita", icon: "team", color: HUE.river, go: () => setPanel("invite") },
     ...(install.standalone ? [] : [{ id: "installa", label: "Installa l'app", icon: "download" as IconName, color: TONE.ink, go: async () => { if (!(await install.prompt())) { setPanel(null); setInstallHelp(true); } } }]),
     { id: "come", label: "Come si gioca", icon: "help", color: TONE.mute, go: () => { setPanel(null); setStory(true); } },
     ...(walking ? [{ id: "rientra", label: "Rientra", icon: "flag" as IconName, color: TONE.ink, go: () => { setPanel(null); end(); } }] : []),
+  ];
+  const slowCampaign = c.style === "passeggiata";
+  /** Avvia la passeggiata: accende comunque le zone attraversate (l'uscita parte in silenzio). */
+  const beginQuiet = () => { if (!walking && canCollect) start(); setQuiet(true); };
+  const quietThings = [
+    ...data.places.filter((p) => p.placed !== false).map((p) => ({ key: "p" + p.id, label: p.name, sub: p.prompt || categoryOf(p.category).label, at: [p.lng, p.lat] as LngLat })),
+    ...data.observations.filter((o) => o.status === "validated").map((o) => ({ key: "o" + o.id, label: o.title, sub: formOf(o.form).label, at: [o.lng, o.lat] as LngLat })),
   ];
   const toggleCompass = async () => {
     if (compassOn) { setCompassOn(false); return; }
@@ -484,7 +495,7 @@ export default function Campo() {
           <span className="ruler h-2.5 w-48 text-ink/60" />
           <span className="label rounded-full bg-paper/70 px-2 py-0.5 backdrop-blur">Mappa accesa {ind.territory.size ? Math.round(([...ind.territory].filter((x) => litNow.has(x)).length / ind.territory.size) * 100) : 0}%</span>
         </div>
-        <button onClick={() => setPanel("missions")} className="glass pointer-events-auto flex items-center gap-2 rounded-full py-2 pr-4 pl-3">
+        <button onClick={() => setPanel("missions")} className={cx("glass pointer-events-auto flex items-center gap-2 rounded-full py-2 pr-4 pl-3", slowCampaign && "invisible")}>
           <span className="size-2 rounded-full bg-glow" />
           <span className="num text-sm">{ind.score.toLocaleString("it-IT")}</span>
           <span className="label soft whitespace-nowrap">pt<span className="hidden sm:inline"> insieme</span></span>
@@ -638,9 +649,9 @@ export default function Campo() {
               </div>
             ) : (
               <div className="relative mb-1">
-                <button type="button" disabled={!canCollect} onClick={begin} aria-label="Inizia un'uscita"
+                <button type="button" disabled={!canCollect} onClick={slowCampaign ? beginQuiet : begin} aria-label={slowCampaign ? "Inizia una passeggiata" : "Inizia un'uscita"}
                   className="grid size-[76px] place-items-center rounded-full bg-glow text-ink shadow-[0_0_0_4px_var(--color-paper),0_0_0_7px_var(--color-ink),0_14px_28px_-10px_rgb(20_22_26/.5)] transition active:scale-95 disabled:opacity-40">
-                  <span className="flex flex-col items-center gap-0.5"><Icon name="walk" className="!size-6" /><span className="text-[11px] font-medium tracking-wide">Parti</span></span>
+                  <span className="flex flex-col items-center gap-0.5"><Icon name="walk" className="!size-6" /><span className="text-[11px] font-medium tracking-wide">{slowCampaign ? "Passeggia" : "Parti"}</span></span>
                 </button>
                 <button type="button" disabled={!canCollect} onClick={() => { setError(null); setPanel("form"); }} aria-label="Nuovo rilievo senza uscita" title="Nuovo rilievo"
                   className="absolute -top-2 -right-4 grid size-11 place-items-center rounded-full bg-paper text-ink shadow-[var(--shadow-soft)] transition active:scale-95 disabled:opacity-40">
@@ -1006,6 +1017,19 @@ export default function Campo() {
           setAvatars((a) => ({ ...a, [me.user_id]: code }));
           setToast(ok ? "Personaggio salvato: i compagni lo vedono sulla mappa." : "Personaggio salvato su questo telefono. Per mostrarlo ai compagni la regia deve aggiornare il database.");
           setPanel(null);
+        }} />
+      <Passeggiata open={quiet} onClose={() => { setQuiet(false); if (slowCampaign && walking) stop().then(() => refresh()); }} position={position} things={quietThings} title={c.name}
+        answerNote="Le risposte sono nel tuo Diario come sensazioni: compaiono sulla mappa quando un'altra persona le conferma."
+        onAnswer={async (p, v, at) => {
+          const where = at ?? position ?? [c.center_lng, c.center_lat];
+          try {
+            await addObservation(data, me, {
+              kind: "feel", form: "percezione", lens: null, path: null, place_id: null, theme_id: null, feeling: null, source_url: null,
+              title: p.answer === "scala" ? `${p.text} ${v} su 5` : v, note: p.text, data: { sosta: p.id, ...(p.answer === "scala" ? { scale: Number(v) } : {}) },
+              lng: where[0], lat: where[1], file: null,
+            });
+            refresh();
+          } catch { /* resta nella cartolina */ }
         }} />
       <InstallSheet open={installHelp} onClose={() => setInstallHelp(false)} ios={install.ios} />
       <InviteSheet open={openPanel === "invite"} onClose={() => setPanel(null)} code={c.join_code} campaign={c.name} team={myTeam ?? null} teams={data.teams} />

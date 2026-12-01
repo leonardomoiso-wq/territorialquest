@@ -22,6 +22,7 @@ import { cone, GAZE, inView } from "@/domain/gaze";
 import type { LngLat } from "@/domain/walk";
 import { useAutoQuality, useHeading, useViewPrefs, useWakeLock } from "@/campo/explore";
 import { Icon } from "@/ui/icons";
+import Passeggiata from "@/campo/Passeggiata";
 import { readable } from "@/domain/palette";
 
 type Layer = "territorio" | "siti" | "luoghi" | "contributi" | "dati";
@@ -56,6 +57,7 @@ export default function Mappa() {
   const [bearing, setBearing] = useState(0);
   const [compassOn, setCompassOn] = useState(false);
   const [geoMsg, setGeoMsg] = useState<string | null>(null);
+  const [quiet, setQuiet] = useState(false);
   const compass = useHeading(walk && compassOn);
   const prefs = useViewPrefs();
   const lag = useAutoQuality(walk && prefs.quality === "auto");
@@ -224,11 +226,16 @@ export default function Mappa() {
           <div className="flex justify-center px-3">
             <div className="glass pointer-events-auto flex items-center gap-1.5 rounded-full p-1.5">
               <Button variant="ghost" onClick={() => { setWalk(false); setCompassOn(false); }}>Esci</Button>
+              <Button variant="outline" onClick={() => setQuiet(true)}>Passeggiata</Button>
               {c.contributions_open && <LinkButton href={pos ? `/contribuisci/${id}?lng=${pos[0].toFixed(6)}&lat=${pos[1].toFixed(6)}` : `/contribuisci/${id}`} prefetch={false} variant="glow">Aggiungi qui</LinkButton>}
             </div>
           </div>
         </div>
       )}
+
+      <Passeggiata open={quiet} onClose={() => setQuiet(false)} position={pos} title={c.name}
+        things={candidates.map((x) => ({ key: x.key, label: x.label || x.sub, sub: x.sub, at: x.at }))}
+        answerNote={c.contributions_open ? "Le risposte restano su questa cartolina. Per lasciarne una sulla mappa usa «Aggiungi qui»." : "Le risposte restano su questa cartolina."} />
 
       {/* ---------------------------------------------------------------- dock */}
       <div className={cx("pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center px-3 pb-[max(1rem,env(safe-area-inset-bottom))]", walk && "hidden")}>

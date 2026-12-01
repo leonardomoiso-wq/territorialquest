@@ -46,6 +46,27 @@ export default function Tempi({ data, now, refresh }: Ctx) {
   return (
     <div className="space-y-10">
       <section>
+        <SectionTitle kicker="Che campagna è" title="Gioco o passeggiata" />
+        <div className="grid gap-3 sm:grid-cols-2">
+          {([
+            ["gioco", "Gioco", "Squadre, punti insieme, conferme tra squadre, missioni. La passeggiata resta disponibile nello Zaino."],
+            ["passeggiata", "Passeggiata", "Si cammina con calma: schermo quieto, soste con una domanda, cartolina finale. Nessun punteggio."],
+          ] as const).map(([id, label, hint]) => {
+            const on = (c.style ?? "gioco") === id;
+            return (
+              <button key={id} type="button" disabled={busy} onClick={() => !on && apply({ style: id })}
+                className={`ritaglio p-5 text-left transition ${on ? "!shadow-[0_0_0_3px_var(--color-ink)]" : "opacity-80 hover:opacity-100"}`}>
+                <span className="display block text-[24px]">{label}</span>
+                <span className="soft mt-1 block text-sm leading-snug">{hint}</span>
+                {on && <span className="label mt-3 inline-block rounded-full bg-ink px-2 py-0.5 text-paper">Scelta</span>}
+              </button>
+            );
+          })}
+        </div>
+        <p className="soft mt-2 text-xs">Serve l&apos;aggiornamento del database (supabase/update.sql) per salvare la scelta.</p>
+      </section>
+
+      <section>
         <SectionTitle kicker="Finestra della campagna" title="Quando si gioca" />
         <Card className="!p-7">
           <div className="flex flex-wrap items-center justify-between gap-4">
