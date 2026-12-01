@@ -17,6 +17,11 @@ import { LayersIcon, LayersPanel, PointSheet, useLayers, type PointRef } from "@
 import MapView, { type MapMode } from "@/ui/MapView";
 import { Button, cx, Empty, Label, LinkButton, Logo, Notice, Segmented, Sheet, Spinner, Tag } from "@/ui/kit";
 import { PUBLIC_LAYER } from "@/domain/palette";
+import { categoryColors, pointsOf } from "@/domain/datasets";
+import { cone, GAZE, inView } from "@/domain/gaze";
+import type { LngLat } from "@/domain/walk";
+import { useAutoQuality, useHeading, useWakeLock } from "@/campo/explore";
+import { Icon } from "@/ui/icons";
 import { readable } from "@/domain/palette";
 
 type Layer = "territorio" | "siti" | "luoghi" | "contributi" | "dati";
@@ -44,6 +49,27 @@ export default function Mappa() {
   const [item, setItem] = useState<Item | null>(null);
   const [list, setList] = useState(false);
   const [intro, setIntro] = useState(true);
+  /* ------------------------------------------------------ modalità Cammina */
+  const [walk, setWalk] = useState(false);
+  const [pos, setPos] = useState<LngLat | null>(null);
+  const [follow, setFollow] = useState(true);
+  const [bearing, setBearing] = useState(0);
+  const [compassOn, setCompassOn] = useState(false);
+  const [geoMsg, setGeoMsg] = useState<string | null>(null);
+  const compass = useHeading(walk && compassOn);
+  const slow = useAutoQuality(walk);
+  useWakeLock(walk);
+  useEffect(() => {
+    if (!walk || !navigator.geolocation) return;
+    const w = navigator.geolocation.watchPosition(
+      (g) => { setPos([g.coords.longitude, g.coords.latitude]); setGeoMsg(null); },
+      (e) => setGeoMsg(e.code === 1 ? "Posizione negata: riattivala dal lucchetto accanto all'indirizzo." : "Cerco la posizione…"),
+      { enableHighAccuracy: true, maximumAge: 4000 },
+    );
+    return () => navigator.geolocation.clearWatch(w);
+  }, [walk]);
+  /** Avvio: la bussola chiede il permesso con lo stesso tocco (necessario su iPhone). */
+  const startWalk = async () => { setWalk(true); setFollow(true); setIntro(false); setCompassOn(await compass.enable()); };
   // su telefono la presentazione parte chiusa: la mappa viene prima
   useEffect(() => { if (window.innerWidth < 640) { const t = setTimeout(() => setIntro(false), 0); return () => clearTimeout(t); } }, []);
 
@@ -81,10 +107,29 @@ export default function Mappa() {
     ...contribs.map((x) => ({ key: x.id, at: x.created_at, item: { kind: "contrib" as const, c: x } })),
   ].sort((a, b) => b.at.localeCompare(a.at));
 
+  // lo sguardo: la bussola del telefono, oppure la direzione in cui è girata la mappa
+  const heading = compassOn && compass.heading != null ? compass.heading : bearing;
+  const gaze = walk && pos ? { from: pos, heading, ...GAZE } : null;
+  type Seen = { key: string; label: string; sub: string; color: string; at: LngLat; open: () => void };
+  const candidates: Seen[] = !gaze ? [] : [
+    ...(on.has("luoghi") ? map.places.filter((p) => p.placed !== false) : []).map((p) => ({ key: "p" + p.id, label: p.name, sub: categoryOf(p.category).label, color: categoryOf(p.category).color, at: [p.lng, p.lat] as LngLat, open: () => setItem({ kind: "place", p }) })),
+    ...obs.map((o) => ({ key: "o" + o.id, label: o.title, sub: formOf(o.form).label, color: formOf(o.form).color, at: [o.lng, o.lat] as LngLat, open: () => setItem({ kind: "obs", o }) })),
+    ...contribs.map((x) => ({ key: "c" + x.id, label: x.title, sub: "Contributo", color: PUBLIC_LAYER.contributi, at: [x.lng, x.lat] as LngLat, open: () => setItem({ kind: "contrib", c: x }) })),
+    ...(on.has("dati") ? layerState.layers.filter((d) => d.kind === "punti") : []).flatMap((d) => {
+      const colors = categoryColors(d);
+      return pointsOf(d).map((x) => ({ key: `d${d.id}-${x.index}`, label: x.label, sub: x.category || d.name, color: colors.get(x.category) ?? d.color, at: [x.lng, x.lat] as LngLat, open: () => setPoint({ datasetId: d.id, index: x.index }) }));
+    }),
+  ];
+  const ahead = gaze ? inView(gaze, candidates, (x) => x.at).slice(0, 12) : [];
+
   return (
     <main className="fixed inset-0 overflow-hidden bg-paper-2">
       <MapView
-        className="absolute inset-0" center={[c.center_lng, c.center_lat]} zoom={c.zoom} areas={map.areas} observations={obs} fit mode={mode}
+        className="absolute inset-0" center={[c.center_lng, c.center_lat]} zoom={c.zoom} areas={map.areas} observations={obs} fit mode={walk ? "2d" : mode}
+        explore={walk ? { heading: compassOn ? compass.heading : null, rich: !slow, motion: true } : null}
+        focus={walk && follow ? pos : null} onDrag={() => setFollow(false)} onMove={(_c, _z, b) => setBearing(((b % 360) + 360) % 360)}
+        cone={gaze ? cone(gaze) : null}
+        players={walk && pos ? [{ id: "me", name: "Tu", color: PUBLIC_LAYER.luoghi, lng: pos[0], lat: pos[1], online: true }] : undefined}
         {...backdrop(c)} controls creditsLift="5.25rem"
         places={on.has("luoghi") ? map.places : []} routes={on.has("luoghi") ? map.routes : []} contributions={contribs}
         onObservationClick={(oid) => { const o = map.observations.find((x) => x.id === oid); if (o) setItem({ kind: "obs", o }); }}
@@ -96,7 +141,21 @@ export default function Mappa() {
       />
 
       {/* ------------------------------------------------------- intestazione */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col gap-2 p-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:p-5">
+      {walk && (
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 p-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+          <div className="glass pointer-events-auto flex min-w-0 items-center gap-2 rounded-full py-2 pr-4 pl-3">
+            <span className="size-2 shrink-0 animate-pulse rounded-full bg-glow" />
+            <span className="min-w-0 truncate text-sm">{c.name}</span>
+          </div>
+          <button type="button" onClick={async () => { if (compassOn) setCompassOn(false); else setCompassOn(await compass.enable()); }}
+            className="glass pointer-events-auto grid size-11 shrink-0 place-items-center rounded-full" aria-label={compassOn ? "Bussola attiva: tocca per girare la mappa a mano" : "Usa la bussola"}>
+            <svg viewBox="0 0 24 24" className="size-6" style={{ transform: `rotate(${-heading}deg)` }} aria-hidden>
+              <path d="M12 3 15 12h-6z" fill={compassOn ? "var(--color-feel)" : "var(--color-mute)"} /><path d="M12 21 9 12h6z" fill="currentColor" opacity=".35" />
+            </svg>
+          </button>
+        </div>
+      )}
+      <div className={cx("pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col gap-2 p-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:p-5", walk && "hidden")}>
         <div className="glass pointer-events-auto w-full max-w-md rounded-[26px] p-4">
           <div className="flex items-center justify-between gap-3">
             <Link href="/" aria-label="Territorial Quest"><Logo className="[&>span]:hidden sm:[&>span]:inline" /></Link>
@@ -127,13 +186,49 @@ export default function Mappa() {
       </div>
 
 
+      {/* ------------------------------------------------- Cammina: davanti a te */}
+      {walk && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col gap-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <div className="flex items-end justify-between px-3">
+            <span className="label rounded-full bg-card/85 px-2.5 py-1 backdrop-blur">
+              {!pos ? (geoMsg ?? "Cerco la posizione…") : ahead.length ? `Davanti a te – ${ahead.length}` : "Niente qui davanti: girati"}
+            </span>
+            {!follow && pos && <button type="button" onClick={() => setFollow(true)} className="glass pointer-events-auto grid size-11 place-items-center rounded-full" aria-label="Torna su di me"><Icon name="target" /></button>}
+          </div>
+          {ahead.length > 0 && (
+            <ul className="pointer-events-auto flex snap-x snap-mandatory gap-2 overflow-x-auto px-3 pb-1">
+              {ahead.map((x) => (
+                <li key={x.t.key} className="snap-start">
+                  <button type="button" onClick={x.t.open} className="ritaglio flex w-56 items-center gap-3 p-3 text-left transition active:scale-[.98]">
+                    <span className="grid size-10 shrink-0 place-items-center rounded-full text-white" style={{ background: x.t.color }}>
+                      <svg viewBox="0 0 16 16" className="size-4" style={{ transform: `rotate(${x.off}deg)` }} aria-hidden><path d="M8 2 13 13 8 10.5 3 13z" fill="currentColor" /></svg>
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[15px] leading-tight">{x.t.label || x.t.sub}</span>
+                      <span className="soft block truncate text-xs">{formatMeters(x.m)} – {x.t.sub}</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="flex justify-center px-3">
+            <div className="glass pointer-events-auto flex items-center gap-1.5 rounded-full p-1.5">
+              <Button variant="ghost" onClick={() => { setWalk(false); setCompassOn(false); }}>Esci</Button>
+              {c.contributions_open && <LinkButton href={pos ? `/contribuisci/${id}?lng=${pos[0].toFixed(6)}&lat=${pos[1].toFixed(6)}` : `/contribuisci/${id}`} prefetch={false} variant="glow">Aggiungi qui</LinkButton>}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ---------------------------------------------------------------- dock */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center px-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <div className={cx("pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center px-3 pb-[max(1rem,env(safe-area-inset-bottom))]", walk && "hidden")}>
         <div className="glass pointer-events-auto flex items-center gap-1.5 rounded-full p-1.5">
+          <Button variant="glow" onClick={startWalk}><Icon name="walk" /> Cammina</Button>
           <Button variant="ghost" onClick={() => setList(true)}>Elenco – {entries.length}</Button>
           {layerState.all.length > 0 && <Button variant="ghost" className="!px-3.5" onClick={() => setLayersOpen(true)} aria-label="Strati di dati"><LayersIcon /><span className="hidden sm:inline">Strati</span></Button>}
           {map.datasets.length > 0 && <Button variant="ghost" onClick={() => setItem({ kind: "area", name: "" })}>Fonti</Button>}
-          {c.contributions_open && <LinkButton href={`/contribuisci/${id}`} prefetch={false} variant="glow">Contribuisci</LinkButton>}
+          {c.contributions_open && <LinkButton href={`/contribuisci/${id}`} prefetch={false} variant="outline">Contribuisci</LinkButton>}
         </div>
       </div>
 

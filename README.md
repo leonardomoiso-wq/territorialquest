@@ -110,6 +110,14 @@ Le immagini generate vanno in `asset-sorgenti/`; `npm run assets` toglie lo sfon
 le salva in WebP in `public/assets/` e aggiorna l'elenco `src/domain/assets.generated.ts`.
 Nell'interfaccia si mostrano con `<Tinted name="toppe/fiume" accent={colore} />`, che le ricolora con inchiostro, accento e carta.
 
+## Mappa pubblica: Cammina
+
+Nella mappa pubblica il pulsante **Cammina** trasforma la mappa in una guida a piedi, per chiunque:
+la mappa si inclina, segue la posizione e ruota con la bussola del telefono; un ventaglio chiaro mostra lo sguardo
+(70°, 300 m). In basso **Davanti a te** elenca, dal più vicino, luoghi, rilievi confermati, contributi e punti dei dati
+che stanno nel ventaglio, con una freccia per dire se sono a destra o a sinistra; cambia mentre ci si gira o si avanza.
+Senza bussola lo sguardo segue la rotazione della mappa. **Aggiungi qui** apre il contributo con il punto già messo dove si è.
+
 ## Luoghi, percorsi e indagini sul sito
 
 - **Luoghi** (sezione Luoghi della regia): punti di interesse storici, naturalistici, culturali,

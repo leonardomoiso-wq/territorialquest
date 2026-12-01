@@ -129,7 +129,9 @@ interface Props {
   /** Luoghi completati (arrivo e indagine confermata). */
   completed?: Iterable<string>;
   onObservationClick?: (id: string) => void;
-  onMove?: (center: [number, number], zoom: number) => void;
+  onMove?: (center: [number, number], zoom: number, bearing: number) => void;
+  /** Ventaglio dello sguardo di chi cammina (anello di coordinate), disegnato sotto i segni. */
+  cone?: [number, number][] | null;
   onReady?: (api: MapApi) => void;
   /** Adatta la vista alle aree al primo caricamento. */
   fit?: boolean;
@@ -361,6 +363,7 @@ export default function MapView(props: Props) {
     ] : []));
 
     set("pin", fc(p.pin ? [point(p.pin)] : []));
+    set("cone", fc(p.cone && p.cone.length > 3 ? [{ type: "Feature", geometry: { type: "Polygon", coordinates: [p.cone] }, properties: {} }] : []));
 
     put("layers", [p.layers, p.places], () => {
     const asPlace = new Set((p.places ?? []).filter((pl) => pl.placed !== false).map((pl) => `${pl.lng.toFixed(5)},${pl.lat.toFixed(5)}`));
@@ -595,7 +598,7 @@ export default function MapView(props: Props) {
         const empty = fc([]);
         // rilievi, contributi e strati di punti si raggruppano: sotto lo zoom 16 i punti vicini diventano un grappolo
         const CLUSTERED = new Set(["observations", "contribs", "layer-points"]);
-        for (const id of ["areas", "cells", "flash", "rise", "model", "observations", "flows", "routes", "places", "contribs", "layer-points", "layer-lines", "reach", "players", "draft", "edit", "pin"]) {
+        for (const id of ["areas", "cells", "cone", "flash", "rise", "model", "observations", "flows", "routes", "places", "contribs", "layer-points", "layer-lines", "reach", "players", "draft", "edit", "pin"]) {
           // i luoghi sono mete: si raggruppano solo da lontano (scala di vallata), da vicino restano singoli
           m.addSource(id, CLUSTERED.has(id) ? { type: "geojson", data: empty, cluster: true, clusterRadius: 44, clusterMaxZoom: 15 }
             : id === "places" ? { type: "geojson", data: empty, cluster: true, clusterRadius: 36, clusterMaxZoom: 12 }
@@ -653,6 +656,9 @@ export default function MapView(props: Props) {
             } });
           } catch { /* mappa di base senza edifici */ }
         }
+        // ventaglio dello sguardo: una luce chiara davanti a chi cammina
+        m.addLayer({ id: "cone", type: "fill", source: "cone", paint: { "fill-color": HUE.glow, "fill-opacity": 0.16 } });
+        m.addLayer({ id: "cone-line", type: "line", source: "cone", paint: { "line-color": HUE.glow, "line-width": 1.5, "line-opacity": 0.55, "line-dasharray": [2, 2] } });
         m.addLayer({ id: "flash", type: "fill", source: "flash", paint: { "fill-color": HUE.honey, "fill-opacity": 0 } });
 
         m.addLayer({ id: "model", type: "fill-extrusion", source: "model", layout: { visibility: "none" }, paint: {
@@ -888,7 +894,7 @@ export default function MapView(props: Props) {
       m.on("dragstart", () => latest.current.onDrag?.());
       m.on("moveend", () => {
         const c = m.getCenter();
-        latest.current.onMove?.([c.lng, c.lat], m.getZoom());
+        latest.current.onMove?.([c.lng, c.lat], m.getZoom(), m.getBearing());
       });
     };
 

@@ -24,6 +24,14 @@ export default function Contribuisci() {
   const [pin, setPin] = useState<[number, number] | null>(null);
   const [geoError, setGeoError] = useState<string | null>(null);
   const [seek, setSeek] = useState<{ at: [number, number]; n: number } | null>(null);
+  // da «Aggiungi qui» nella mappa pubblica: il punto arriva già indicato
+  useEffect(() => {
+    const q = new URLSearchParams(location.search), lng = Number(q.get("lng")), lat = Number(q.get("lat"));
+    if (!q.get("lng") || !Number.isFinite(lng) || !Number.isFinite(lat)) return;
+    const at: [number, number] = [lng, lat];
+    const t = setTimeout(() => { setPin(at); setSeek({ at, n: Date.now() }); }, 0);
+    return () => clearTimeout(t);
+  }, []);
   const [step, setStep] = useState<"punto" | "modulo" | "fatto" | "miei">("punto");
   const [form, setForm] = useState<Contribution["form"]>("immagine");
   const [title, setTitle] = useState("");
