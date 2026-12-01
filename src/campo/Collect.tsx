@@ -51,6 +51,7 @@ export function FormPicker({ open, onClose, onPick }: { open: boolean; onClose: 
             className="surface group flex min-h-32 flex-col rounded-card border hairline p-4 text-left transition duration-300 hover:-translate-y-0.5 hover:shadow-soft">
             <Paper3DThumb subject={{ kind: "forma", id: f.id }} className="-mt-2 -ml-2 size-20 transition duration-300 group-hover:-translate-y-1 group-hover:rotate-6" />
             <span className="mt-auto pt-1 text-[19px] tracking-[-0.02em]">{f.label}</span>
+            {f.id === "immagine" && <span className="label mt-0.5 inline-flex w-fit items-center gap-1 rounded-full bg-ink px-2 py-0.5 text-paper">Apre la fotocamera</span>}
             <span className="soft mt-0.5 text-xs leading-tight">{f.hint}</span>
           </button>
         ))}

@@ -7,6 +7,7 @@ import { Details, emptyEntry, FormPicker, FormTag, type Entry } from "@/campo/Co
 import { Atlante } from "@/campo/Atlante";
 import { AvatarSheet } from "@/campo/AvatarSheet";
 import { InviteSheet } from "@/ui/Invite";
+import { InstallSheet, useInstall } from "@/ui/Install";
 import { Paper3DThumb } from "@/paper3d/Paper3D";
 import { Diario } from "@/campo/Diario";
 import { Celebration, Recap, type Cheer, type WalkSummary } from "@/campo/Moments";
@@ -69,6 +70,11 @@ export default function Campo() {
   const { busy, error: actionError, run, setError } = useAction();
 
   const [panel, setPanel] = useState<Panel>(null);
+  /** Centro attuale della mappa (per il mirino) e stato di trascinamento (il mirino si solleva). */
+  const mapCenter = useRef<LngLat | null>(null);
+  const [dragging, setDragging] = useState(false);
+  /** Fotocamera aperta dal pulsante Raccogli (scelta «Immagine»). */
+  const camera = useRef<HTMLInputElement>(null);
   /** Personaggi dei membri (codici «cappello.oggetto.colore»). */
   const [avatars, setAvatars] = useState<Record<string, string>>({});
   /** Nel pannello del Diario: le proprie raccolte oppure l'Atlante collettivo. */
@@ -167,6 +173,10 @@ export default function Campo() {
   }, [id, me?.id]);
 
   useEffect(() => { listDrafts(id).then(setDrafts); }, [id]);
+  // l'app installata riapre l'ultima campagna (vedi /app)
+  useEffect(() => { try { localStorage.setItem("tq-last-campaign", id); } catch { /* memoria non disponibile */ } }, [id]);
+  const install = useInstall();
+  const [installHelp, setInstallHelp] = useState(false);
   const memberIds = (data?.members ?? []).map((m) => m.user_id).join(",");
   useEffect(() => {
     if (!memberIds) return;
@@ -295,7 +305,7 @@ export default function Campo() {
   const worth = Math.round(BASE[kind] * novelty(previous) * 10) / 10;
   const hereArea = here ? areaAt(here[0], here[1], data.areas) : null;
   const areaClosed = hereArea ? !areaOpen(hereArea, now) : false;
-  const placeNote = `${tracing && path.length > 1 ? `Tracciato di ${pathLength(path)} m. ` : ""}${hereArea ? `Area: ${hereArea.name}.` : "Fuori dalle aree definite."}`;
+  const placeNote = `${!tracing && pin && position && metersBetween(pin, position) < 15 ? "Punto: dove sei ora. " : ""}${tracing && path.length > 1 ? `Tracciato di ${pathLength(path)} m. ` : ""}${hereArea ? `Area: ${hereArea.name}.` : "Fuori dalle aree definite."}`;
 
   /* -------------------------------------------------------- vista esplora */
   const rich = view.quality === "ricca" || (view.quality === "auto" && !slow);
@@ -332,6 +342,7 @@ export default function Campo() {
     ...(layerState.all.length ? [{ id: "strati", label: "Strati di dati", icon: "layers" as IconName, color: HUE.rust, go: () => setPanel("layers") }] : []),
     { id: "personaggio", label: "Personaggio", icon: "walk", color: myTeam?.color ?? HUE.leaf, go: () => setPanel("avatar") },
     { id: "invita", label: myTeam ? "Invita in squadra" : "Invita", icon: "team", color: HUE.river, go: () => setPanel("invite") },
+    ...(install.standalone ? [] : [{ id: "installa", label: "Installa l'app", icon: "download" as IconName, color: TONE.ink, go: async () => { if (!(await install.prompt())) { setPanel(null); setInstallHelp(true); } } }]),
     { id: "come", label: "Come si gioca", icon: "help", color: TONE.mute, go: () => { setPanel(null); setStory(true); } },
     ...(walking ? [{ id: "rientra", label: "Rientra", icon: "flag" as IconName, color: TONE.ink, go: () => { setPanel(null); end(); } }] : []),
   ];
@@ -342,16 +353,29 @@ export default function Campo() {
   };
 
   const closeStory = () => { try { localStorage.setItem(`tq-story-${id}`, "1"); } catch { /* memoria non disponibile */ } setStory(false); };
+  /** Mirino al centro: la mappa va sul punto di partenza e il punto segue lo spostamento della mappa. */
+  const aim = (start: LngLat | null) => {
+    const at = start ?? mapCenter.current;
+    setPin(at); setPicking(true); setFollow(false); setError(null);
+    if (at) setCenterOn({ at, n: Date.now() });
+  };
   const pick = (f: Form) => {
     setEntry(emptyEntry(f, entry));
     setDraftId(null);
     setPath([]);
-    setPin(f === "flusso" ? null : atPlace ? pin : position);
     setPanel(null);
-    if (atPlace && f !== "flusso") { setPanel("new"); return; }
-    setPicking(true);
-    setFollow(false);
-    setError(null);
+    if (atPlace && f !== "flusso") { setPin(pin); setPanel("new"); return; }
+    // una foto si scatta subito: la posizione viene dal telefono e si può correggere dopo
+    if (f === "immagine") { camera.current?.click(); return; }
+    if (f === "flusso") { setPin(null); setPicking(true); setFollow(false); setError(null); return; }
+    aim(position);
+  };
+  /** Foto scattata dal pulsante Raccogli: si apre direttamente la scheda, nel punto in cui sei. */
+  const shot = (file: File | undefined) => {
+    if (!file) return;
+    setEntry({ ...emptyEntry("immagine", entry), file });
+    setPin(position ?? mapCenter.current);
+    setPanel("new");
   };
   const cancel = () => { setPicking(false); setPanel(null); setPin(null); setPath([]); setDraftId(null); setAtPlace(null); };
   const submit = () => {
@@ -431,8 +455,9 @@ export default function Campo() {
         grid fog fit controls={false} creditsLift="6.25rem" walked={walked} {...backdrop(c)}
         places={data.places} routes={data.routes} reached={reached} activeRouteId={routeId} selectedPlaceId={placeId}
         onPlaceClick={(pid) => { setPlaceId(pid); setPanel("place"); }}
-        focus={walking && follow && !picking ? position : centerOn?.at ?? null} focusNonce={centerOn?.n} onDrag={() => setFollow(false)}
-        pin={(picking || panel === "new") && !tracing ? pin : null}
+        focus={walking && follow && !picking ? position : centerOn?.at ?? null} focusNonce={centerOn?.n} onDrag={() => { setFollow(false); setDragging(true); }}
+        onMove={(cen) => { mapCenter.current = cen; setDragging(false); if (picking && !tracing) setPin(cen); }}
+        pin={!picking && panel === "new" && !tracing ? pin : null}
         draft={(picking || panel === "new") && tracing ? path : undefined} draftLine
         players={[
           ...mates.map((m) => ({ id: m.id, name: m.profile?.display_name ?? "", color: myTeam?.color ?? HUE.leaf, lng: m.last_lng!, lat: m.last_lat!, online: true, avatar: avatarOf(m.user_id) })),
@@ -442,7 +467,7 @@ export default function Campo() {
         explore={exploring ? { heading: compassOn ? compass.heading : 0, rich, motion, sky: rich ? skyAt(now) : undefined, accent: myTeam?.color } : null}
         layers={layerState.layers}
         onLayerPointClick={(x) => setPoint({ datasetId: x.datasetId, index: x.index })}
-        onClick={picking ? (p) => (tracing ? setPath((ps) => [...ps, p]) : setPin(p)) : undefined}
+        onClick={picking ? (p) => (tracing ? setPath((ps) => [...ps, p]) : setCenterOn({ at: p, n: Date.now() })) : undefined}
         onObservationClick={(oid) => { const o = data.observations.find((x) => x.id === oid); if (o) { setDetail(o); setPanel("detail"); } }}
       />
 
@@ -467,7 +492,7 @@ export default function Campo() {
       </div>
 
       <div className="pointer-events-none absolute inset-x-0 top-[4.5rem] z-20 flex flex-col items-center gap-2 px-3 sm:top-24">
-        {walking && (
+        {walking && !picking && (
           <div className="glass-ink pointer-events-auto flex items-center gap-3 rounded-full py-1.5 pr-1.5 pl-3 text-sm">
             <Dot color="var(--color-glow)" live />
             <span className="num">{formatDuration(now.getTime() - new Date(walk.startedAt).getTime())}</span>
@@ -532,23 +557,53 @@ export default function Campo() {
         </div>
       )}
 
+      {/* ------------------------------------------- scelta del punto: istruzioni e mirino */}
+      {picking && (
+        <div className="pointer-events-none absolute inset-x-0 top-[max(4.75rem,calc(env(safe-area-inset-top)+4rem))] z-30 flex justify-center px-3">
+          <div className="glass-ink flex max-w-sm animate-rise items-center gap-3 rounded-3xl px-4 py-3">
+            <span className="relative grid size-10 shrink-0 place-items-center rounded-full bg-glow text-ink">
+              {tracing ? <Icon name="route" /> : <Icon name="pin" />}
+              <span className="absolute inset-0 animate-ping rounded-full bg-glow/40 [animation-duration:2.2s]" />
+            </span>
+            <span className="text-[14px] leading-snug">
+              {tracing
+                ? (path.length === 0 ? <>Tocca la mappa dove <b className="font-medium text-glow">inizia</b> il percorso.</>
+                  : path.length === 1 ? <>Ora tocca il punto successivo, fino a dove <b className="font-medium text-glow">finisce</b>.</>
+                  : <><b className="num font-medium text-glow">{path.length}</b> punti, {pathLength(path)} m. Tocca per allungare, poi «Fatto».</>)
+                : <>Sposta la mappa con il dito: il punto è <b className="font-medium text-glow">sotto il mirino</b>. Oppure tocca un punto.</>}
+            </span>
+          </div>
+        </div>
+      )}
+      {picking && !tracing && (
+        <div className="pointer-events-none absolute top-1/2 left-1/2 z-20 -translate-x-1/2 -translate-y-full" aria-hidden>
+          {/* mirino: un segnaposto di carta che si solleva mentre la mappa si muove */}
+          <div className={cx("flex flex-col items-center transition-transform duration-200", dragging ? "-translate-y-3" : "translate-y-0")}>
+            <span className="grid size-12 place-items-center rounded-full border-4 border-edge text-white shadow-[0_10px_18px_-6px_rgb(20_22_26/.5)]" style={{ background: formOf(entry.form).color }}>
+              <Icon name={`forma-${formOf(entry.form).id}`} className="!size-6" />
+            </span>
+            <span className="-mt-0.5 h-5 w-1 rounded-b-full bg-ink" />
+          </div>
+          <span className={cx("absolute -bottom-1 left-1/2 h-2 -translate-x-1/2 rounded-full bg-ink/30 blur-[2px] transition-all duration-200", dragging ? "w-4 opacity-60" : "w-7")} />
+        </div>
+      )}
+      <input ref={camera} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { shot(e.target.files?.[0]); e.target.value = ""; }} />
+
       {/* ----------------------------------------------------------- dock */}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center px-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
         {picking ? (
           <div className="glass pointer-events-auto flex max-w-full items-center gap-1.5 rounded-full p-1.5">
             {tracing ? (
               <>
-                <span className="px-3 text-sm">{path.length < 2 ? "Tocca la mappa lungo il percorso" : `${pathLength(path)} m`}</span>
                 <Button size="sm" variant="ghost" onClick={() => setPath(path.slice(0, -1))} disabled={!path.length}>Indietro</Button>
                 <Button size="sm" variant="ghost" onClick={cancel}>Annulla</Button>
-                <Button variant="glow" disabled={path.length < 2} onClick={() => { setPicking(false); setPanel("new"); }}>Conferma</Button>
+                <Button variant="glow" disabled={path.length < 2} onClick={() => { setPicking(false); setPanel("new"); }}>Fatto</Button>
               </>
             ) : (
               <>
-                <span className="hidden px-3 text-sm sm:inline">{pin ? "Sposta il punto toccando la mappa" : "Tocca la mappa dove hai osservato"}</span>
-                {position && <Button size="sm" variant="ghost" onClick={() => setPin(position)}>Dove sono</Button>}
                 <Button size="sm" variant="ghost" onClick={cancel}>Annulla</Button>
-                <Button variant="glow" disabled={!pin} onClick={() => { setPicking(false); setPanel("new"); }}>Conferma<span className="hidden sm:inline"> il punto</span></Button>
+                {position && <Button size="sm" variant="ghost" onClick={() => setCenterOn({ at: position, n: Date.now() })}><Icon name="target" className="!size-4" /> Dove sono</Button>}
+                <Button variant="glow" disabled={!pin} onClick={() => { vibrate(15); setPicking(false); setPanel("new"); }}>Conferma il punto</Button>
               </>
             )}
           </div>
@@ -846,7 +901,7 @@ export default function Campo() {
       <Details
         open={openPanel === "new"} entry={entry} setEntry={setEntry} themes={data.themes} worth={worth} previous={previous}
         placeNote={placeNote} areaClosed={areaClosed} busy={busy} error={actionError} placeName={data.places.find((p) => p.id === atPlace)?.name}
-        onClose={cancel} onMove={() => { setPanel(null); setPicking(true); }} onSubmit={submit}
+        onClose={cancel} onMove={() => { setPanel(null); if (tracing) { setPath([]); setPicking(true); } else aim(pin ?? position); }} onSubmit={submit}
       />
 
       {/* ----------------------------------------------- foto da completare */}
@@ -952,6 +1007,7 @@ export default function Campo() {
           setToast(ok ? "Personaggio salvato: i compagni lo vedono sulla mappa." : "Personaggio salvato su questo telefono. Per mostrarlo ai compagni la regia deve aggiornare il database.");
           setPanel(null);
         }} />
+      <InstallSheet open={installHelp} onClose={() => setInstallHelp(false)} ios={install.ios} />
       <InviteSheet open={openPanel === "invite"} onClose={() => setPanel(null)} code={c.join_code} campaign={c.name} team={myTeam ?? null} teams={data.teams} />
 
       <Sheet open={openPanel === "team"} onClose={() => setPanel(needsTeam ? "team" : null)} kicker={needsTeam ? "Prima di partire" : "Il tuo posto nella campagna"} title="Con chi esplori?">

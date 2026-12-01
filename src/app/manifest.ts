@@ -8,10 +8,18 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: "TQuest",
     description: "Ricerca sul campo cooperativa: si esplora un territorio insieme, i dati raccolti diventano una mappa viva.",
     lang: "it",
-    start_url: "/entra",
+    id: "/",
+    // dall'icona si torna all'ultima campagna aperta (vedi /app)
+    start_url: "/app",
     scope: "/",
     display: "standalone",
-    orientation: "any",
+    display_override: ["standalone", "minimal-ui"],
+    categories: ["education", "games", "navigation"],
+    shortcuts: [
+      { name: "Entra con un codice", short_name: "Entra", url: "/entra", icons: [{ src: "/icon-192.png", sizes: "192x192" }] },
+      { name: "Le mie campagne", short_name: "Campagne", url: "/studio", icons: [{ src: "/icon-192.png", sizes: "192x192" }] },
+    ],
+    orientation: "portrait",
     background_color: BASE.paper,
     theme_color: BASE.ink,
     icons: [

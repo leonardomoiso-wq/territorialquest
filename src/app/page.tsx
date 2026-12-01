@@ -2,6 +2,7 @@ import HomeHero from "./HomeHero";
 import { FORMS, SURVEY_FORM } from "@/domain/forms";
 import { Paper3DThumb } from "@/paper3d/Paper3D";
 import { ArrowIcon, Dock, LinkButton, Tag } from "@/ui/kit";
+import { InstallButton } from "@/ui/Install";
 
 /* Testi essenziali: un titolo e una riga per sezione. Lessico in docs/LESSICO.md. */
 
@@ -94,6 +95,7 @@ export default function Home() {
             <LinkButton href="/entra" size="lg">Entra con un codice</LinkButton>
             <LinkButton href="/regia" size="lg" variant="outline">Accesso regia</LinkButton>
           </div>
+          <InstallButton variant="ghost" className="mt-4" />
         </div>
       </section>
 

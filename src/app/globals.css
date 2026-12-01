@@ -233,3 +233,9 @@ body::after {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
+
+/* app installata: niente rimbalzo né ricarica tirando giù la pagina, niente selezione accidentale sui comandi */
+@media (display-mode: standalone) {
+  html, body { overscroll-behavior-y: none; }
+  button, a, label { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+}

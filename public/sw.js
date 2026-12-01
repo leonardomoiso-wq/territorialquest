@@ -2,7 +2,7 @@
 // Pagine: prima la rete, poi l'ultima copia salvata, poi la pagina «Senza rete».
 // File statici di Next e della mappa: dalla memoria, aggiornati in background.
 // Non tocca mai Supabase né le tessere della mappa (dati sempre freschi, nessun dato personale in memoria).
-const VERSION = "tq-v1";
+const VERSION = "tq-v2";
 const OFFLINE = "/offline";
 
 self.addEventListener("install", (e) => {

@@ -78,6 +78,12 @@ Durante l'uscita la mappa si inclina e segue chi cammina:
 
 ### Su telefono
 
+- **Indicare il punto**: «Immagine» apre subito la fotocamera e usa la posizione del telefono (correggibile con «Sposta il punto»);
+  le altre forme mostrano un mirino fisso al centro: si sposta la mappa sotto il mirino o si tocca un punto, poi «Conferma il punto».
+  Per un flusso si toccano i punti del percorso; una scheda in alto spiega ogni passo.
+- **App sulla schermata Home**: dall'icona si riapre l'ultima campagna (`/app`); scorciatoie «Entra» e «Campagne» tenendo premuta l'icona;
+  «Installa l'app» nello Zaino e in fondo alla pagina iniziale (richiesta del browser su Android, passi guidati su iPhone).
+
 - **App installabile**: dal browser «Aggiungi a schermata Home» (iPhone: Condividi, Aggiungi alla schermata Home).
   Si apre a schermo intero con l'icona di Territorial Quest e parte da «Entra».
 - **Senza rete**: le pagine già aperte si riaprono; quelle mai viste mostrano «Senza rete».
